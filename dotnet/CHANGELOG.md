@@ -18,6 +18,12 @@ may contain breaking changes, and they are marked **Breaking** below. The TypeSc
   and pass rates remain. Claims and extract descriptions always print. Default `Redaction.None`. See
   [redact](https://github.com/Geekmotors/crucible-ai/blob/main/docs/configuration.md#redact).
 
+### Changed
+
+- `Geekmotors.Crucible` now depends on `Microsoft.Extensions.AI.Abstractions` 11.1.0 (was 10.11.0). A project that
+  pins an older version must raise it. The update also moves the transitive `System.Text.Json` to 10.0.16, which
+  fixes GHSA-jhxf-6qff-p2jg and GHSA-mr7c-36pq-2g89.
+
 ## 0.3.0
 
 ### Added
