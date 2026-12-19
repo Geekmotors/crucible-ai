@@ -19,5 +19,7 @@ internal static class EngineRuns
     public static readonly RunOptions AllOfFew = new() { Runs = Few, Threshold = Everyone };
     public static readonly RunOptions AllOfMany = new() { Runs = Many, Threshold = Everyone };
     public static readonly RunOptions MeasuredPair = new() { Runs = Pair, Threshold = Everyone, Measure = true };
+    public static readonly RunOptions ContentRedactedSmoke = new() { Runs = Single, Threshold = Everyone, Redact = Redaction.Content };
+    public static readonly RunOptions FullyRedactedSmoke = new() { Runs = Single, Threshold = Everyone, Redact = Redaction.All };
     public static readonly RunOptions MeasuredSmoke = new() { Runs = Single, Threshold = Everyone, Measure = true };
 }

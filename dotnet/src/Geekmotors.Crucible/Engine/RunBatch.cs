@@ -10,15 +10,17 @@ internal sealed class RunBatch
     private readonly IReadOnlyList<RunState> _runs;
     private readonly SettledRun?[] _settled;
     private readonly DebugTrace _trace;
+    private readonly Redaction _redact;
     private readonly TaskCompletionSource<BatchEnd> _end = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private int _pending;
 
-    public RunBatch(IReadOnlyList<RunState> runs, DebugTrace trace)
+    public RunBatch(IReadOnlyList<RunState> runs, DebugTrace trace, Redaction redact)
     {
         _runs = runs;
         _settled = new SettledRun?[runs.Count];
         _pending = runs.Count;
         _trace = trace;
+        _redact = redact;
     }
 
     public Task<BatchEnd> Ended => _end.Task;
@@ -46,7 +48,7 @@ internal sealed class RunBatch
             };
             var cause = thrown is null ? null : RunCause.Of(thrown);
             _settled[run.Number - 1] = new SettledRun(new RunResult(status, cause, run.Record.Calls, run.Record.Usage), thrown);
-            _trace.Write(new RunSettledEvent(run.Number, status, cause));
+            _trace.Write(new RunSettledEvent(run.Number, status, cause) { Redact = _redact });
             if (settlement == RunSettlement.Fatal)
             {
                 var results = WithUnsettledDiscarded(out var discarded);

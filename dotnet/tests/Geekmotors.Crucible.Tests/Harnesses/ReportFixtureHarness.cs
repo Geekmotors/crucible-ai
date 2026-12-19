@@ -18,7 +18,8 @@ internal static class ReportFixtureHarness
             input["runs"]!.GetValue<int>(),
             input["threshold"]!.GetValue<double>(),
             Ending(input["ending"]!),
-            input["results"]!.AsArray().Select(RunRecordJson.Result).ToArray());
+            input["results"]!.AsArray().Select(RunRecordJson.Result).ToArray(),
+            RunOptionsJson.Level(input["redact"]));
         if (input["measure"] is JsonObject measure)
         {
             var gateRuns = measure["gateRuns"]!.GetValue<int>();

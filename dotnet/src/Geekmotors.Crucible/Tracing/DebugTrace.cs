@@ -1,6 +1,7 @@
 using System.Globalization;
 using CrucibleAI.Config;
 using CrucibleAI.Judging;
+using CrucibleAI.Reports;
 using CrucibleAI.Runs;
 using CrucibleAI.Text;
 using CrucibleAI.Verdicts;
@@ -13,6 +14,8 @@ internal sealed class DebugTrace(TraceSettings settings, ITraceOutput output)
     private const string BodyIndent = "    ";
     private const int PayloadChars = 2000;
     private const char Ellipsis = (char)0x2026;
+
+    private static readonly Redactor Redactor = new();
 
     private readonly object _gate = new();
     private bool _announced;
@@ -47,7 +50,7 @@ internal sealed class DebugTrace(TraceSettings settings, ITraceOutput output)
             $"test started: {Integer(started.Runs)} run(s) at threshold {EcmaScriptNumber.Format(started.Threshold)}, deadline {Integer(started.DeadlineMs)} ms",
             null),
         RunSettledEvent settled => (
-            $"run #{Integer(settled.Number)} settled {StatusWord(settled.Status)}" + (settled.Cause is { } cause ? ": " + cause.Describe() : string.Empty),
+            $"run #{Integer(settled.Number)} settled {StatusWord(settled.Status)}" + (Redactor.Cause(settled.Status, settled.Cause, settled.Redact) is { } cause ? ": " + cause.Describe() : string.Empty),
             null),
         TestAbortedEvent aborted => (
             $"test aborted on a fatal error: {aborted.Cause.Describe()}; {Integer(aborted.Discarded)} in-flight run(s) discarded", null),
@@ -60,23 +63,23 @@ internal sealed class DebugTrace(TraceSettings settings, ITraceOutput output)
         ProviderRequestEvent request => (
             $"provider request attempt {Integer(request.Attempt)} to \"{request.Provider}\": model \"{request.Model}\", "
             + $"system prompt {(request.System is { } system ? Integer(system.Length) + " chars" : "none")}, meta keys [{Keys(request.Meta)}]",
-            Payload("prompt", request.Prompt)),
-        ProviderResponseEvent response => ($"provider response attempt {Integer(response.Attempt)}", Payload("reply", response.Reply)),
+            Payload("prompt", request.Prompt, request.Redact != Redaction.None)),
+        ProviderResponseEvent response => ($"provider response attempt {Integer(response.Attempt)}", Payload("reply", response.Reply, response.Redact == Redaction.All)),
         ProviderFailureEvent failure => (
             $"provider attempt {Integer(failure.Attempt)} failed ({NextWords(failure)}): {failure.Cause.Describe()}", null),
         JudgeReplyRejectedEvent rejected => ($"judge reply {Integer(rejected.Ask)} unusable: {rejected.Cause.Describe()}", null),
-        JudgeRecordedEvent recorded => Recorded(recorded.Call),
+        JudgeRecordedEvent recorded => Recorded(Redactor.Call(recorded.Call, recorded.Redact), recorded.Call, recorded.Redact == Redaction.All),
         _ => throw new ArgumentException("Unknown trace event.", nameof(traced)),
     };
 
-    private static (string Headline, string? Body) Recorded(JudgeCall call) => call switch
+    private static (string Headline, string? Body) Recorded(JudgeCall call, JudgeCall recorded, bool hidden) => call switch
     {
         VerdictCall verdict => (
-            $"judge verdict {(verdict.Verdict ? "true" : "false")} for coherent \"{verdict.Claim}\"", Payload("reasoning", verdict.Reasoning)),
+            $"judge verdict {(verdict.Verdict ? "true" : "false")} for coherent \"{verdict.Claim}\"", Payload("reasoning", ((VerdictCall)recorded).Reasoning, hidden)),
         ExtractionCall extraction => (
             $"judge value {EcmaScriptJson.Value(extraction.Value)} for extract \"{extraction.Description}\" as "
             + $"{ExtractWords.Of(extraction.Type)} ({ExtractWords.Of(extraction.Mode)})",
-            Payload("reasoning", extraction.Reasoning)),
+            Payload("reasoning", ((ExtractionCall)recorded).Reasoning, hidden)),
         ErroredCall error => ($"judge call errored after {Integer(error.Attempts)} attempt(s): {error.Cause.Describe()}", null),
         _ => throw new ArgumentException("Unknown judge call.", nameof(call)),
     };
@@ -86,8 +89,12 @@ internal sealed class DebugTrace(TraceSettings settings, ITraceOutput output)
         + $"{Prefix} config resolved: provider \"{settings.Provider}\", model \"{settings.Model}\", meta keys [{Keys(settings.Meta)}] (values not shown), "
         + $"testDefaults {EcmaScriptJson.Node(settings.TestDefaults)}, excerptChars {Integer(settings.ExcerptChars)}\n";
 
-    private static string Payload(string label, string value)
+    private static string Payload(string label, string value, bool hidden = false)
     {
+        if (hidden)
+        {
+            return $"{label} ({Integer(value.Length)} chars): {Redactor.Hidden}";
+        }
         if (value.Length <= PayloadChars)
         {
             return $"{label} ({Integer(value.Length)} chars): {value}";

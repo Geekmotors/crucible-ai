@@ -22,6 +22,10 @@ internal sealed class RunOptionsValidator
         {
             throw Rejection(source, "Timeouts must be an integer number of milliseconds from 1 to 2147483647.");
         }
+        if (options.Redact is { } redact && !Enum.IsDefined(redact))
+        {
+            throw Rejection(source, "\"redact\" must be None, Content or All.");
+        }
         return options;
     }
 

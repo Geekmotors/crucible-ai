@@ -32,6 +32,10 @@ internal static class RunOptionsJson
         {
             json["measure"] = measure;
         }
+        if (options.Redact is { } redact)
+        {
+            json["redact"] = Word(redact);
+        }
         return json;
     }
 
@@ -44,6 +48,7 @@ internal static class RunOptionsJson
             ["inferenceTimeout"] = options.InferenceTimeout,
             ["testTimeout"] = options.TestTimeout,
             ["strict"] = options.Strict,
+            ["redact"] = Word(options.Redact),
             ["measure"] = options.Measure,
         };
         if (options.MeasureRuns is { } measureRuns)
@@ -52,4 +57,18 @@ internal static class RunOptionsJson
         }
         return json;
     }
+
+    public static Redaction Level(JsonNode? redact) => redact?.GetValue<string>() switch
+    {
+        "content" => Redaction.Content,
+        "all" => Redaction.All,
+        _ => Redaction.None,
+    };
+
+    private static string Word(Redaction redact) => redact switch
+    {
+        Redaction.Content => "content",
+        Redaction.All => "all",
+        _ => "none",
+    };
 }

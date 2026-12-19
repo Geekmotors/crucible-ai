@@ -7,7 +7,8 @@ internal sealed record ResolvedRunOptions(
     int TestTimeout,
     bool Strict,
     bool Measure = false,
-    int? MeasureRuns = null)
+    int? MeasureRuns = null,
+    Redaction Redact = Redaction.None)
 {
     public int ExecutedRuns => MeasureRuns ?? Runs;
 

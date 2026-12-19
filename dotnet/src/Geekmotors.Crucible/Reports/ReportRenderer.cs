@@ -25,10 +25,13 @@ internal sealed class ReportRenderer(ReportSettings settings)
     private readonly VerdictCalculator _calculator = new();
     private readonly Measurer _measurer = new();
     private readonly MeasuredReport _measured = new();
+    private readonly Redactor _redactor = new();
 
     private bool IsFull => settings.Verbosity != Verbosity.Default;
 
-    public string Render(TestRecord test)
+    public string Render(TestRecord test) => Compose(_redactor.Test(test));
+
+    private string Compose(TestRecord test)
     {
         var headline = Headline(test);
         var top = IsSmoke(test.Runs) ? headline : headline + "\n" + CountsLine(test.Results);
@@ -40,11 +43,12 @@ internal sealed class ReportRenderer(ReportSettings settings)
         return string.Join("\n\n", sections);
     }
 
-    public string RenderMeasured(TestRecord test, Measurement measurement, MeasuredTest measured)
+    public string RenderMeasured(TestRecord recorded, Measurement measurement, MeasuredTest measured)
     {
+        var test = _redactor.Test(recorded);
         if (test.Ending is not VerdictEnding)
         {
-            return Render(test);
+            return Compose(test);
         }
         IEnumerable<string> sections =
         [

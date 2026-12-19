@@ -43,6 +43,7 @@ internal static class CSharpSurface
         typeof(CrucibleException),
         typeof(CrucibleErrorKind),
         typeof(CrucibleVerdictException),
+        typeof(Redaction),
         typeof(VerdictOutcome),
     ];
 
@@ -80,6 +81,7 @@ internal static class CSharpSurface
             ["runOptions:testTimeout"] = Property(typeof(RunOptions), nameof(RunOptions.TestTimeout)),
             ["runOptions:strict"] = Property(typeof(RunOptions), nameof(RunOptions.Strict)),
             ["runOptions:measure"] = Property(typeof(RunOptions), nameof(RunOptions.Measure)),
+            ["runOptions:redact"] = Property(typeof(RunOptions), nameof(RunOptions.Redact)),
             ["callOptions:coherent.facts"] = Property(typeof(CoherentOptions), nameof(CoherentOptions.Facts)),
             ["callOptions:extract.as"] = SurfaceMapping.To(typeof(CrucibleContext).GetMethod(nameof(CrucibleContext.ExtractAsync))!.IsGenericMethodDefinition, AsReason),
             ["callOptions:extract.strict"] = Property(typeof(ExtractOptions), nameof(ExtractOptions.Strict)),
