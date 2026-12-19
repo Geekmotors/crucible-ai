@@ -370,6 +370,9 @@ CRUCIBLE_VERBOSE=debug npx jest confidentiality.test.ts   # plus a live trace of
 The environment variable wins over the config file. The trace never shows
 your API key or `meta` values. Details: [Verbosity](runs-and-threshold.md#verbosity).
 
+If what you judge must not appear in a terminal or CI log at any verbosity,
+set `"redact"` in `testDefaults` or on the test: [redact](configuration.md#redact).
+
 ## 9. Beyond unit tests
 
 Crucible is an assertion library, so it goes wherever your test framework

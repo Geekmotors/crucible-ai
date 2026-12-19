@@ -68,6 +68,7 @@ test.
 | `testTimeout` | the trailing `timeout` argument, else the enclosing `crucible.describe`, else `testDefaults.testTimeout`, else `30000 + 1000 × (runs − 1)` | integer ms, 1 to 2147483647 | How long the whole test — every run, arrange, act and assert — may take |
 | `strict` | the enclosing `crucible.describe`, else `testDefaults.strict`, else `false` | `true` or `false` | How [`crucible.extract()`](typescript/api.md#crucibleextract) treats a hedged reply: `false` (lenient) takes the value it leans to ("probably two" → `2`), `true` makes any hedge `null`. A call's own `{ strict }` wins over it |
 | `measure` | the enclosing `crucible.describe`, else `testDefaults.measure`, else `false`; `CRUCIBLE_MODE=measure` makes it `true` for every test | `true` or `false` | Report the test's pass rate and a suggested gate instead of gating it ([Measure mode](#measure-mode)) |
+| `redact` | the enclosing `crucible.describe`, else `testDefaults.redact`, else `'none'` | `'none'`, `'content'` or `'all'` | What Crucible leaves out of the test's reports and debug trace: `'content'` replaces the judged text, the facts, the judge prompt and the message of the error a failed run threw; `'all'` also replaces the judge's reasoning, raw reply and extracted values ([redact](configuration.md#redact)) |
 
 With `runs` and `threshold` omitted and no [project-wide defaults](#project-wide-defaults-testdefaults)
 the test is a reliability gate: 10 runs, and at least 9 must pass. Each run
@@ -95,10 +96,12 @@ kind `usage`:
   rejected, never clamped
 - `strict` or `measure` that is not `true` or `false` (`'true'`, `1`,
   `null`) — never coerced
+- `redact` that is not exactly `'none'`, `'content'` or `'all'` (`'ALL'`,
+  `true`, `null`)
 - a trailing `timeout` argument that breaks the same rule, or a trailing
   `timeout` together with a `testTimeout` option
 - any option key other than `runs`, `threshold`, `inferenceTimeout`,
-  `testTimeout`, `strict` and `measure`
+  `testTimeout`, `strict`, `measure` and `redact`
 - options that are not an object (including `null` or an array), a missing
   body, or two bodies
 
@@ -124,7 +127,8 @@ Each option is resolved **per field**, in this order:
    the next one out
 3. the value in `testDefaults`
 4. the built-in default (`runs: 10`, `threshold: 0.9`, `inferenceTimeout:
-   30000`, `testTimeout: 30000 + 1000 × (runs − 1)`, `strict: false`)
+   30000`, `testTimeout: 30000 + 1000 × (runs − 1)`, `strict: false`,
+   `redact: 'none'`)
 
 So with the config above:
 
@@ -221,8 +225,9 @@ made:
 - `inferenceTimeout` or `testTimeout` that is not an integer from 1 to
   2147483647
 - `strict` that is not `true` or `false`
-- any key other than `runs`, `threshold`, `inferenceTimeout`, `testTimeout`
-  and `strict` inside `testDefaults`
+- `redact` that is not `"none"`, `"content"` or `"all"`
+- any key other than `runs`, `threshold`, `inferenceTimeout`, `testTimeout`,
+  `strict`, `measure` and `redact` inside `testDefaults`
 - `testDefaults` that is not an object (`null`, an array, a number)
 
 Defaults are resolved when a test **executes**, not when Jest collects the
@@ -410,6 +415,11 @@ Crucible: crucible-ai 0.7.0; schemas coherent 2ecbb5d8, extract 1e09070c
   `debug` ends with the same two lines.
 - **Need more?** The bound and the tally are the `default` verbosity. Turn the
   volume up with [`full` or `debug`](#verbosity) to see every run.
+- **Must the judged text stay out of the log?** Set the
+  [`redact`](configuration.md#redact) run option: the response, the facts
+  and the thrown error's message are replaced by placeholders such as
+  `[redacted, 23 chars]`, and with `'all'` the judge's reasoning and
+  extracted values too. Claims, verdicts and counts still print.
 
 ### Verbosity
 
@@ -486,6 +496,10 @@ What the trace never shows:
 - **Unbounded payloads.** Prompts and replies longer than 2000 characters are
   cut, with their full length stated. The system prompt (the judge
   instructions, the same on every call) is shown by length only.
+- **What a test redacts.** With [`redact`](configuration.md#redact) set, the
+  prompt prints as `prompt (<length> chars): [redacted]` and a failed run's
+  error by name only; with `'all'`, the judge's reply, reasoning and
+  extracted values print the same way.
 
 All output goes to standard output; crucible never writes files at any level.
 The trace, and the `PASSED:` report that `full` and `debug` print for a

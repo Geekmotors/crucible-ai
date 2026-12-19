@@ -98,6 +98,7 @@ built-in → `testDefaults` → outer group → … → inner group → test →
 | `testTimeout` | `30000 + 1000 × (runs − 1)` from the resolved `runs`, at most 2147483647, unless any layer declares one | integer 1 to 2147483647 | `usage` | `config` |
 | `strict` | `false` | `true` or `false` | `usage` | `config` |
 | `measure` | `false` | `true` or `false`; `CRUCIBLE_MODE=measure` makes it `true` for every test | `usage` | `config` |
+| `redact` | `none` | `none`, `content` or `all` | `usage` | `config` |
 
 An unknown key, or options that are not an object, are the same errors.
 `need = max(1, ceil(threshold × runs − 1e-9))`: 0.9 of fewer than 10 runs
@@ -170,6 +171,12 @@ wording is each port's business, and fixtures never pin it.
 
 Secrets (keys, `baseUrl` passwords, key-like field values, config file
 text) never appear in any error: fixtures pin this with `mustNotContain`.
+
+A test whose resolved `redact` is not `none` is rendered redacted
+([`report/render`](README.md#redaction), [`report/trace`](README.md#report--trace)),
+and when its verdict is `failed` the `CrucibleVerdictError` carries no
+cause: a runner prints the cause, and a failed run's error message may hold
+the judged text. An `errored` verdict keeps its cause.
 
 ### Verdict and report
 

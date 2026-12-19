@@ -273,7 +273,7 @@ it.
 Every layer in the input is valid (validity is the `validate` operation's
 job).
 
-**Output.** `{ "runs", "threshold", "inferenceTimeout", "testTimeout", "strict", "measure" }`,
+**Output.** `{ "runs", "threshold", "inferenceTimeout", "testTimeout", "strict", "redact", "measure" }`,
 plus `"measureRuns"` when `measure` is `true`.
 
 **Rules.**
@@ -283,7 +283,7 @@ plus `"measureRuns"` when `measure` is `true`.
    `strict` only). A layer that leaves a field out, or sets it to
    `undefined`, does not change that field.
 2. Built-ins: `runs` 10, `threshold` 0.9, `inferenceTimeout` 30000,
-   `strict` false.
+   `strict` false, `redact` `"none"`.
 3. `testTimeout`: the nearest declared `testTimeout`. If no layer declares
    one, it is `min(2147483647, 30000 + (runs − 1) × 1000)` using the
    **resolved** `runs`, so 10 runs give 39000. Compute it in 64-bit integers
@@ -328,13 +328,14 @@ Each of these is an error:
   boolean). For `test` and `group`, an unset value (`$special: undefined`) is
   an error too.
 - a key other than `runs`, `threshold`, `inferenceTimeout`, `testTimeout`,
-  `strict`, `measure`, even when its value is unset
+  `strict`, `measure`, `redact`, even when its value is unset
 - `runs` that is not an integer ≥ 1 (`null`, strings, fractions, `NaN`, ±∞
   included)
 - `threshold` that is not a number in (0, 1]
 - `inferenceTimeout` or `testTimeout` that is not an integer from 1 to
   2147483647
 - `strict` or `measure` that is not `true` or `false`
+- `redact` that is not exactly `"none"`, `"content"` or `"all"`
 
 "Integer" means a number with no fractional part. A boolean is never a
 number: `runs: true` is an error even where a language treats `true` as 1.
@@ -638,6 +639,8 @@ test, which is written followed by one `\n`.
   [Judge stamp](#judge-stamp)).
 - `stamp` (optional): who judged the test and with what. Absent, the report
   is rendered without a stamp and `usage` changes nothing.
+- `redact` (optional, default `"none"`): the test's resolved `redact` (see
+  [Redaction](#redaction)).
 - `measure` (optional): `{ "gateRuns", "name"? }` for a measured test (see
   [Measured report](#measured-report)). `runs` is then the number of runs
   measured and `gateRuns` the test's resolved `runs`. `name` is the test's
@@ -809,6 +812,30 @@ then the stamp, all joined by `\n\n`. No trailing newline.
 channel a passing report uses. Outcome `measured` passes; outcome `errored`
 fails the test with this report as its message, like an errored verdict.
 
+#### Redaction
+
+With `redact` `"content"` or `"all"`, the report is the report of the same
+input after these replacements, and nothing else changes (truncation,
+verbosity, sections, tally and stamp work on the replaced values):
+
+- every `verdict` and `extraction` call: `response` becomes
+  `[redacted, <len(response)> chars]` (UTF-16 code units, as everywhere);
+  `facts`, when not empty, becomes the single fact
+  `[redacted, <n> fact(s)]` with `n` the number of facts;
+- every `failed` result: the `message` of its `cause` becomes
+  `[message redacted]`; the `name` stays. Causes of `errored` results and of
+  `error` calls stay as they are;
+- with `"all"` only: every call's `reasoning` becomes
+  `[redacted, <len(reasoning)> chars]`, and every extraction's `value`
+  becomes the string `[redacted]` (so it prints as `"[redacted]"`).
+
+Claims, descriptions, verdicts, counts and the stamp are never replaced.
+
+**Ports.** A language that can throw a value with no name (TypeScript: any
+non-`Error` value) replaces the whole thrown value of a failed run. A test
+whose `redact` is not `none` and whose verdict is `failed` throws its verdict
+error without a cause.
+
 #### Judge stamp
 
 With `stamp` present, one more section comes **last**, after every other
@@ -886,7 +913,9 @@ are present), and never a cost. The debug trace does not change.
 Renders the debug trace (`verbosity: "debug"`) written for a sequence of
 events. Output is everything written, in order; each write ends with `\n`.
 
-**Input.** `{ "settings": { "verbosity", "provider", "model", "meta"?, "testDefaults", "excerptChars" }, "events": [ … ] }`.
+**Input.** `{ "settings": { "verbosity", "provider", "model", "meta"?, "testDefaults", "excerptChars" }, "events": [ … ], "redact"? }`.
+`redact` (default `"none"`) is the resolved `redact` of the test the events
+belong to.
 `meta` is the config's provider `meta` object (absent means `{}`, here and on
 a `provider-request` event). `testDefaults` holds plain JSON values only (no
 special values). Each event is an object with an `event` name, the fields
@@ -911,6 +940,15 @@ test-level events). With no events nothing is written, not even the header.
   at most 2000 code units, else
   `<label> (first <len(c)> of <len> chars): <c>…` with `c = cut(value, 2000)`.
   The 2000 bound is fixed; `excerptChars` does not apply.
+- With `redact` `"content"` or `"all"` ([Redaction](#redaction)): the
+  `prompt` payload of `provider-request` is `prompt (<len> chars): [redacted]`
+  (the real length, any length); a `run-settled` event with status `failed`
+  prints its cause with the message `[message redacted]`. With `"all"`
+  also: the `reply` payload of `provider-response` and the `reasoning`
+  payload of `judge-recorded` take the same form
+  (`<label> (<len> chars): [redacted]`), and a recorded extraction prints
+  `judge value "[redacted]"`. Every other event, and every other cause, is
+  unchanged.
 
 | `event`                | Fields                                                     | Headline                                                                                                                                             | Body                   |
 | ---------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
