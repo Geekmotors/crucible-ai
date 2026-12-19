@@ -4,6 +4,21 @@ All notable changes to `crucible-ai` are listed here. The project follows
 [Semantic Versioning](https://semver.org); before 1.0, a minor version may
 contain breaking changes, and they are marked **Breaking** below.
 
+## Unreleased
+
+### Added
+
+- `redact` run option (on `crucible.it`, `crucible.describe`,
+  `crucible.gate` and in `testDefaults`) keeps judged text out of
+  everything Crucible prints, for suites whose inputs must not reach a CI
+  log. `'content'` replaces the judged text, the facts, the judge prompt in
+  the debug trace and the message of the error a failed run threw (the
+  failed test's `CrucibleVerdictError` then has no `cause`). `'all'` also
+  replaces the judge's reasoning, its raw reply and extracted values, so
+  only verdicts, counts and pass rates remain. Claims and extract
+  descriptions always print. Default `'none'`. See
+  [redact](https://github.com/Geekmotors/crucible-ai/blob/main/docs/configuration.md#redact).
+
 ## 0.7.0
 
 ### Added

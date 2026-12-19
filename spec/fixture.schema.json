@@ -632,7 +632,8 @@
         "inferenceTimeout": {},
         "testTimeout": {},
         "strict": {},
-        "measure": {}
+        "measure": {},
+        "redact": {}
       }
     },
     "runOptionsResolveInput": {
@@ -1093,6 +1094,9 @@
               "type": "string"
             }
           }
+        },
+        "redact": {
+          "enum": ["none", "content", "all"]
         }
       }
     },
@@ -1184,6 +1188,9 @@
           "items": {
             "$ref": "#/definitions/traceEvent"
           }
+        },
+        "redact": {
+          "enum": ["none", "content", "all"]
         }
       }
     },

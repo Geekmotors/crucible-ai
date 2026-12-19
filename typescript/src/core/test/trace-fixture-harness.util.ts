@@ -1,3 +1,4 @@
+import type { RedactLevel } from '../redact-level.js';
 import type { RunOptions } from '../run-options.js';
 import type { RunResult, VerdictZone } from '../run-result.js';
 import { RunScope } from '../state.js';
@@ -53,6 +54,7 @@ type TraceInput = {
     testDefaults: RunOptions;
   };
   events: TraceEvent[];
+  redact?: RedactLevel;
 };
 
 class TraceFixtureHarness {
@@ -63,16 +65,23 @@ class TraceFixtureHarness {
   };
 
   static trace(input: unknown): Promise<ObservedOutcome> {
-    const { settings, events } = input as TraceInput;
+    const { settings, events, redact } = input as TraceInput;
     const output = new OutputRecorder();
     const scope = new RunScope();
     const trace = new TraceReporter(() => settings, scope, output.write);
     return FixtureOutcome.rendered(() => {
       for (const event of events) {
         if (event.run === undefined) {
-          TraceFixtureHarness.emit(trace, event);
+          TraceFixtureHarness.emit(trace, event, redact);
         } else {
-          scope.enterRun(() => TraceFixtureHarness.emit(trace, event), undefined, event.run);
+          scope.enterRun(
+            () => TraceFixtureHarness.emit(trace, event, redact),
+            undefined,
+            event.run,
+            undefined,
+            undefined,
+            redact,
+          );
         }
       }
       return output.text;
@@ -83,13 +92,13 @@ class TraceFixtureHarness {
     return Array.from({ length: count }, () => NeutralRun.result({ status: 'discarded' }));
   }
 
-  private static emit(trace: TraceReporter, event: TraceEvent): void {
+  private static emit(trace: TraceReporter, event: TraceEvent, redact?: RedactLevel): void {
     switch (event.event) {
       case 'test-started':
         trace.testStarted({ runs: event.runs, threshold: event.threshold }, event.deadlineMs);
         return;
       case 'run-settled':
-        trace.runSettled(event.number, NeutralRun.result(event));
+        trace.runSettled(event.number, NeutralRun.result(event), redact);
         return;
       case 'test-aborted':
         trace.testAborted(

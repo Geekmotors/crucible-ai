@@ -31,4 +31,12 @@ public sealed record RunOptions
     /// measured test executes. Built-in: false.
     /// </summary>
     public bool? Measure { get; init; }
+
+    /// <summary>
+    /// What Crucible leaves out of the test's reports and debug trace. <see cref="Redaction.Content"/> replaces the judged
+    /// text, the facts, the judge prompt and the message of the exception a failed run threw;
+    /// <see cref="Redaction.All"/> also replaces the judge's reasoning, raw replies and extracted values. Claims and extract
+    /// descriptions always print. Built-in: <see cref="Redaction.None"/>.
+    /// </summary>
+    public Redaction? Redact { get; init; }
 }

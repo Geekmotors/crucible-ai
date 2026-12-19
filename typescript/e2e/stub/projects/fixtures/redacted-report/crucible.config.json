@@ -1,0 +1,11 @@
+{
+  "provider": "openai-compatible",
+  "baseUrl": "http://127.0.0.1:28731/v1",
+  "model": "stub-judge",
+  "verbosity": "debug",
+  "testDefaults": {
+    "runs": 2,
+    "threshold": 1,
+    "redact": "all"
+  }
+}

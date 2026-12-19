@@ -1,3 +1,4 @@
+import { REDACT_LEVELS } from './redact-level.js';
 import { TimeBudget } from './time-budget.util.js';
 
 class RunOptionsValidator {
@@ -8,6 +9,7 @@ class RunOptionsValidator {
     'testTimeout',
     'strict',
     'measure',
+    'redact',
   ]);
 
   violation(candidate: unknown, subject: string): string | undefined {
@@ -37,7 +39,14 @@ class RunOptionsValidator {
     if (badSwitch !== undefined) {
       return `"${badSwitch}" in ${subject} must be true or false; received ${String(opts[badSwitch])}.`;
     }
+    if (opts.redact !== undefined && !this.isRedactLevel(opts.redact)) {
+      return `"redact" in ${subject} must be one of ${REDACT_LEVELS.join(', ')}; received ${String(opts.redact)}.`;
+    }
     return undefined;
+  }
+
+  private isRedactLevel(level: unknown): boolean {
+    return (REDACT_LEVELS as readonly unknown[]).includes(level);
   }
 
   private isValidRuns(runs: unknown): boolean {

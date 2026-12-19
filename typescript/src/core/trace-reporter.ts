@@ -1,4 +1,6 @@
 import type { CompletionRequest } from '../providers/types.js';
+import type { RedactLevel } from './redact-level.js';
+import { Redactor } from './redactor.util.js';
 import { DEFAULT_REPORT_SETTINGS } from './report-settings.js';
 import type { RunGate, RunOptions } from './run-options.js';
 import type { RunResult, RunTally } from './run-result.js';
@@ -36,6 +38,7 @@ class TraceReporter {
   } as const;
 
   private readonly text = new TextFormat();
+  private readonly redactor = new Redactor();
   private announced = false;
 
   private static quiet(): TraceSettings {
@@ -77,10 +80,11 @@ class TraceReporter {
     }
   }
 
-  runSettled(run: number, result: RunResult): void {
+  runSettled(run: number, settled: RunResult, redact: RedactLevel = 'none'): void {
     if (!this.tracing()) {
       return;
     }
+    const result = this.redactor.result(settled, redact);
     const cause = result.cause === undefined ? '' : `: ${this.text.describe(result.cause)}`;
     this.emit(`run #${run} settled ${result.status}${cause}`);
   }
@@ -120,13 +124,16 @@ class TraceReporter {
     this.emit(
       `provider request attempt ${attempt} to "${provider}": model "${request.model}", ` +
         `system prompt ${system}, meta keys [${this.metaKeys(request.meta)}]`,
-      this.payload('prompt', request.prompt),
+      this.payload('prompt', request.prompt, this.scope.redact() !== 'none'),
     );
   }
 
   providerResponse(attempt: number, reply: string): void {
     if (this.tracing()) {
-      this.emit(`provider response attempt ${attempt}`, this.payload('reply', reply));
+      this.emit(
+        `provider response attempt ${attempt}`,
+        this.payload('reply', reply, this.hidesJudge()),
+      );
     }
   }
 
@@ -147,22 +154,24 @@ class TraceReporter {
     }
   }
 
-  judgeRecorded(record: VerdictRecord | ExtractionRecord | ErrorRecord): void {
+  judgeRecorded(recorded: VerdictRecord | ExtractionRecord | ErrorRecord): void {
     if (!this.tracing()) {
       return;
     }
+    const record = this.redactor.record(recorded, this.scope.redact());
+    const reasoning = 'reasoning' in recorded ? recorded.reasoning : '';
     if ('description' in record) {
       this.emit(
         `judge value ${JSON.stringify(record.value)} for ${record.assertion} ` +
           `"${record.description}" as ${record.type} (${record.mode})`,
-        this.payload('reasoning', record.reasoning),
+        this.payload('reasoning', reasoning, this.hidesJudge()),
       );
       return;
     }
     if ('verdict' in record) {
       this.emit(
         `judge verdict ${record.verdict} for ${record.assertion} "${record.claim}"`,
-        this.payload('reasoning', record.reasoning),
+        this.payload('reasoning', reasoning, this.hidesJudge()),
       );
       return;
     }
@@ -209,7 +218,14 @@ class TraceReporter {
     );
   }
 
-  private payload(label: string, value: string): string {
+  private hidesJudge(): boolean {
+    return this.scope.redact() === 'all';
+  }
+
+  private payload(label: string, value: string, hidden: boolean = false): string {
+    if (hidden) {
+      return `${label} (${value.length} chars): ${Redactor.HIDDEN}`;
+    }
     if (value.length <= TraceReporter.PAYLOAD_CHARS) {
       return `${label} (${value.length} chars): ${value}`;
     }

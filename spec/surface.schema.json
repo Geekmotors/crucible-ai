@@ -101,6 +101,7 @@
         "docs": { "$ref": "#/definitions/prose" },
         "default": {},
         "valid": { "$ref": "#/definitions/prose" },
+        "values": { "type": "array", "minItems": 1 },
         "fixtures": { "$ref": "#/definitions/fixtures" }
       }
     },

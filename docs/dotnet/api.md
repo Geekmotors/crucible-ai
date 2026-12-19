@@ -19,7 +19,7 @@ using CrucibleAI;
 | --- | --- |
 | [`Crucible`](#crucible) | static entry point: the ambient run API, `Gate`, `UseJudge` |
 | [`CrucibleContext`](#cruciblecontext-1) | one run of a test: its facts and judge calls |
-| [`RunOptions`](#runoptions) | `Runs`, `Threshold`, `InferenceTimeout`, `TestTimeout`, `Strict`, `Measure` |
+| [`RunOptions`](#runoptions) | `Runs`, `Threshold`, `InferenceTimeout`, `TestTimeout`, `Strict`, `Measure`, `Redact` |
 | [`CoherentOptions`](#coherentoptions-and-extractoptions), [`ExtractOptions`](#coherentoptions-and-extractoptions) | options of one judge call |
 | [`CrucibleException`](#crucibleexception), [`CrucibleErrorKind`](#crucibleexception) | usage, config and infrastructure errors |
 | [`CrucibleVerdictException`](#crucibleverdictexception), [`VerdictOutcome`](#crucibleverdictexception) | a test that did not pass |
@@ -83,6 +83,7 @@ public sealed class SupportBotTests(SupportBotFixture bot) : IClassFixture<Suppo
 | `TestTimeout` | `int` (ms) | Crucible's deadline for all runs. Built-in `30000 + 1000 × (Runs − 1)`. |
 | `Strict` | `bool` | Default strict mode of every `ExtractAsync` call. Built-in `false`. |
 | `Measure` | `bool` | Measure the test instead of gating it: it never fails on its pass rate and writes its pass rate, likely range and a suggested gate to standard output ([measure mode](../runs-and-threshold.md#measure-mode)). `CRUCIBLE_MODE=measure` measures every test; `CRUCIBLE_MEASURE_RUNS` sets the runs a measured test executes. Built-in `false`. |
+| `Redact` | `Redaction` | Keep the judged text out of everything Crucible prints for the test, the failure report and the debug trace included. `Redaction.Content` replaces the judged text, the facts, the judge prompt and the message of the exception a failed run threw; `Redaction.All` also replaces the judge's reasoning, raw reply and extracted values. A redacted failed test's `CrucibleVerdictException` has no `InnerException` ([redact](../configuration.md#redact)). Built-in `Redaction.None`. |
 | `Sequential` | `bool` | Run one after another instead of all at once. Built-in `false`. |
 
 - **Resolution, nearest wins, one setting at a time.** Built-in default →
@@ -391,6 +392,7 @@ public sealed record RunOptions
     public int? TestTimeout { get; init; }
     public bool? Strict { get; init; }
     public bool? Measure { get; init; }
+    public Redaction? Redact { get; init; }
 }
 ```
 

@@ -35,9 +35,10 @@ internal static class TraceFixtureHarness
                 settings["testDefaults"]!.AsObject(),
                 settings["excerptChars"]!.GetValue<int>()),
             output);
+        var redact = RunOptionsJson.Level(input["redact"]);
         foreach (var traced in input["events"]!.AsArray())
         {
-            trace.Write(Event(traced!) with { Run = traced!["run"]?.GetValue<int>() });
+            trace.Write(Event(traced!) with { Run = traced!["run"]?.GetValue<int>(), Redact = redact });
         }
         return output.Text;
     }

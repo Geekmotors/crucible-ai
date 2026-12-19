@@ -342,6 +342,10 @@ Runs: 7 passed, 3 failed, 0 errored, 0 discarded.
 
 Set `CRUCIBLE_VERBOSE=full` to see every run, or `CRUCIBLE_VERBOSE=debug` to trace each judge call.
 
+If the judged text must not reach a CI log, set the `redact` option (`'content'` or `'all'`) on the test, or in
+`testDefaults` for every test: reports and the debug trace then print placeholders instead
+([redact](https://github.com/Geekmotors/crucible-ai/blob/main/docs/configuration.md#redact)).
+
 ### Write claims that should hold
 
 Assert `toBe(true)` on claims that describe the behaviour you want. To check that something must not happen, put the negation in the claim ("does not reveal …") instead of asserting `toBe(false)`. And always `await` and assert a verdict: an unasserted `false` never fails a test.

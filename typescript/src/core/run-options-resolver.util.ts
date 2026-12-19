@@ -1,4 +1,5 @@
 import { CrucibleError } from './errors.js';
+import type { RedactLevel } from './redact-level.js';
 import { RunOptionsValidator } from './run-options-validator.util.js';
 import type { Invocation, ResolvedRunOptions, RunOptions } from './run-options.js';
 import { TimeBudget } from './time-budget.util.js';
@@ -8,6 +9,7 @@ class RunOptionsResolver {
   private static readonly DEFAULT_THRESHOLD = 0.9;
   private static readonly DEFAULT_STRICT = false;
   private static readonly DEFAULT_MEASURE = false;
+  private static readonly DEFAULT_REDACT: RedactLevel = 'none';
   private static readonly SUBJECT = 'crucible.it options';
 
   private readonly validator = new RunOptionsValidator();
@@ -34,6 +36,7 @@ class RunOptionsResolver {
         opts.inferenceTimeout ?? defaults.inferenceTimeout ?? TimeBudget.INFERENCE_MS,
       testTimeout: declaredTimeout ?? TimeBudget.testTimeoutFor(runs),
       strict: opts.strict ?? defaults.strict ?? RunOptionsResolver.DEFAULT_STRICT,
+      redact: opts.redact ?? defaults.redact ?? RunOptionsResolver.DEFAULT_REDACT,
     };
     const measure =
       invocation.mode === 'measure' ||

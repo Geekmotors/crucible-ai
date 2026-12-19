@@ -45,6 +45,14 @@ public sealed class CrucibleTheoryAttribute(
     /// </summary>
     public bool Measure { get => _settings.Measure ?? false; set => _settings.Measure = value; }
 
+    /// <summary>
+    /// What Crucible leaves out of the test's reports and debug trace: <see cref="Redaction.Content"/> replaces the judged
+    /// text, the facts, the judge prompt and the message of the exception a failed run threw; <see cref="Redaction.All"/>
+    /// also replaces the judge's reasoning, raw replies and extracted values. Reads <see cref="Redaction.None"/> when not
+    /// set here (inherited).
+    /// </summary>
+    public Redaction Redact { get => _settings.Redact ?? Redaction.None; set => _settings.Redact = value; }
+
     /// <summary>Whether the runs execute one after another instead of all at once. Reads false when not set here (inherited).</summary>
     public bool Sequential { get => _settings.Sequential ?? false; set => _settings.Sequential = value; }
 

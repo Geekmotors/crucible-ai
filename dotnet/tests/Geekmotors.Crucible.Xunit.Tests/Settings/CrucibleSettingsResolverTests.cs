@@ -137,4 +137,36 @@ public sealed class CrucibleSettingsResolverTests
 
         Assert.False(options.Measure);
     }
+
+    [Fact]
+    public void TheFactAttributeRedactsATest()
+    {
+        var options = _harness.Effective(typeof(UndecoratedSample), new CrucibleFactAttribute { Redact = Redaction.Content });
+
+        Assert.Equal(Redaction.Content, options.Redact);
+    }
+
+    [Fact]
+    public void TheTheoryAttributeRedactsATest()
+    {
+        var options = _harness.Effective(typeof(UndecoratedSample), new CrucibleTheoryAttribute { Redact = Redaction.Content });
+
+        Assert.Equal(Redaction.Content, options.Redact);
+    }
+
+    [Fact]
+    public void TheClassAttributeRedactsItsTests()
+    {
+        var options = _harness.Effective(typeof(RedactedSample), new CrucibleFactAttribute());
+
+        Assert.Equal(Redaction.All, options.Redact);
+    }
+
+    [Fact]
+    public void TheMethodAttributeOverridesTheRedactionOfItsClass()
+    {
+        var options = _harness.Effective(typeof(RedactedSample), new CrucibleFactAttribute { Redact = Redaction.None });
+
+        Assert.Equal(Redaction.None, options.Redact);
+    }
 }

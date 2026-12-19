@@ -22,6 +22,8 @@ import { ExtractorHarness } from './extractor-harness.util.js';
 import { ExtractTarget } from './extract-target.enum.js';
 import { ExtractText } from './extract-text.enum.js';
 import { ModeAwareJudge } from './mode-aware-judge.fake.js';
+import { TestModel } from '../../providers/test/test-model.enum.js';
+import { TraceText } from './trace-text.enum.js';
 
 type RunBehavior = (scope: RunScope) => Promise<void>;
 
@@ -289,6 +291,38 @@ class RunnerHarness {
       executed += 1;
     }, opts);
     return executed;
+  }
+
+  static redactedRejection(
+    cause: unknown,
+    opts: RunOptions,
+    defaults: RunOptions = {},
+  ): Promise<unknown> {
+    return Capture.rejection(
+      RunnerHarness.executeWith(
+        [RunnerHarness.throwing(cause)],
+        { runs: RunCount.Single, ...opts },
+        defaults,
+      ),
+    );
+  }
+
+  static async redactedTrace(
+    traceable: (trace: TraceReporter) => RunBehavior,
+    opts: RunOptions,
+  ): Promise<string> {
+    const traced = new TraceHarness();
+    const behavior = traceable(traced.trace());
+    await RunnerHarness.tracedRunner(traced)
+      .execute(() => behavior(traced.scope), { runs: RunCount.Single, ...opts })
+      .catch(() => undefined);
+    return traced.output.text;
+  }
+
+  static prompting(prompt: string): (trace: TraceReporter) => RunBehavior {
+    return (trace) => async () => {
+      trace.providerRequest(TraceText.Provider, { model: TestModel.Generic, prompt }, 1);
+    };
   }
 
   static async executions(opts: RunOptions, defaults: RunOptions = {}): Promise<number> {

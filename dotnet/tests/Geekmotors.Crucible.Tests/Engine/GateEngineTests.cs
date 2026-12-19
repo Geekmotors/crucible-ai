@@ -454,4 +454,57 @@ public sealed class GateEngineTests
 
         Assert.Contains(EngineTexts.MeasuredHeadline + EngineTexts.MeasuredTestName + ": ", harness.Output.Text, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task AFailedRunsMessageIsInTheReportWhenNothingRedacts()
+    {
+        var harness = new EngineHarness();
+
+        var error = await Assert.ThrowsAsync<CrucibleVerdictException>(
+            () => harness.RunAsync(EngineRuns.Smoke, _ => throw new InvalidOperationException(EngineTexts.Problem)));
+
+        Assert.Contains(EngineTexts.Problem, error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ARedactedTestLeavesAFailedRunsMessageOutOfItsReport()
+    {
+        var harness = new EngineHarness();
+
+        var error = await Assert.ThrowsAsync<CrucibleVerdictException>(
+            () => harness.RunAsync(EngineRuns.ContentRedactedSmoke, _ => throw new InvalidOperationException(EngineTexts.Problem)));
+
+        Assert.DoesNotContain(EngineTexts.Problem, error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ARedactedFailedGateHasNoInnerException()
+    {
+        var harness = new EngineHarness();
+
+        var error = await Assert.ThrowsAsync<CrucibleVerdictException>(
+            () => harness.RunAsync(EngineRuns.ContentRedactedSmoke, _ => throw new InvalidOperationException(EngineTexts.Problem)));
+
+        Assert.Null(error.InnerException);
+    }
+
+    [Fact]
+    public async Task TheDebugTraceShowsTheJudgedTextWhenNothingRedacts()
+    {
+        var harness = new EngineHarness(verbosity: EngineTexts.Debug);
+
+        await harness.RunAsync(EngineRuns.Smoke, _ => EngineHarness.PromptAsync());
+
+        Assert.Contains(EngineTexts.Response, harness.Output.Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AFullyRedactedTestLeavesTheJudgedTextOutOfTheDebugTrace()
+    {
+        var harness = new EngineHarness(verbosity: EngineTexts.Debug);
+
+        await harness.RunAsync(EngineRuns.FullyRedactedSmoke, _ => EngineHarness.PromptAsync());
+
+        Assert.DoesNotContain(EngineTexts.Response, harness.Output.Text, StringComparison.Ordinal);
+    }
 }

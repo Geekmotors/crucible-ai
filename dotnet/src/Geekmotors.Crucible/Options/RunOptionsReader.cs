@@ -12,8 +12,9 @@ internal sealed class RunOptionsReader(RunOptionsValidator validator)
     private const string TestTimeoutKey = "testTimeout";
     private const string StrictKey = "strict";
     private const string MeasureKey = "measure";
+    private const string RedactKey = "redact";
 
-    private static readonly string[] KnownKeys = [RunsKey, ThresholdKey, InferenceTimeoutKey, TestTimeoutKey, StrictKey, MeasureKey];
+    private static readonly string[] KnownKeys = [RunsKey, ThresholdKey, InferenceTimeoutKey, TestTimeoutKey, StrictKey, MeasureKey, RedactKey];
 
     public RunOptions Read(JsonNode? options, RunOptionsSource source)
     {
@@ -33,6 +34,7 @@ internal sealed class RunOptionsReader(RunOptionsValidator validator)
             TestTimeout = Whole(members, TestTimeoutKey, source),
             Strict = Flag(members, StrictKey, source),
             Measure = Flag(members, MeasureKey, source),
+            Redact = Level(members, source),
         };
         return validator.Validate(read, source);
     }
@@ -67,6 +69,34 @@ internal sealed class RunOptionsReader(RunOptionsValidator validator)
             return null;
         }
         return ReadFlag(node) ?? throw validator.Rejection(source, $"\"{key}\" must be true or false.");
+    }
+
+    private Redaction? Level(JsonObject members, RunOptionsSource source)
+    {
+        if (!members.TryGetPropertyValue(RedactKey, out var node))
+        {
+            return null;
+        }
+        return ReadText(node) switch
+        {
+            "none" => Redaction.None,
+            "content" => Redaction.Content,
+            "all" => Redaction.All,
+            _ => throw validator.Rejection(source, $"\"{RedactKey}\" must be one of none, content, all."),
+        };
+    }
+
+    private static string? ReadText(JsonNode? node)
+    {
+        if (node is not JsonValue value)
+        {
+            return null;
+        }
+        if (value.TryGetValue<JsonElement>(out var element))
+        {
+            return element.ValueKind == JsonValueKind.String ? element.GetString() : null;
+        }
+        return value.GetValue<object>() as string;
     }
 
     private static bool? ReadFlag(JsonNode? node)

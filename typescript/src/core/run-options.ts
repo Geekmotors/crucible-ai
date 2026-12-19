@@ -1,3 +1,5 @@
+import type { RedactLevel } from './redact-level.js';
+
 type RunOptions = {
   readonly runs?: number;
   readonly threshold?: number;
@@ -5,6 +7,7 @@ type RunOptions = {
   readonly testTimeout?: number;
   readonly strict?: boolean;
   readonly measure?: boolean;
+  readonly redact?: RedactLevel;
 };
 
 type Invocation = {
@@ -21,6 +24,7 @@ type ResolvedRunOptions = RunGate & {
   readonly inferenceTimeout: number;
   readonly testTimeout: number;
   readonly strict: boolean;
+  readonly redact: RedactLevel;
   readonly measure: boolean;
   readonly measureRuns?: number;
 };

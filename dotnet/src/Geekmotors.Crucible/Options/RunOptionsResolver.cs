@@ -20,7 +20,8 @@ internal sealed class RunOptionsResolver
             declared.Threshold ?? DefaultThreshold,
             declared.InferenceTimeout ?? DefaultInferenceTimeout,
             declared.TestTimeout ?? TestTimeoutFor(runs),
-            declared.Strict ?? DefaultStrict);
+            declared.Strict ?? DefaultStrict,
+            Redact: declared.Redact ?? Redaction.None);
         if (!invoked.Measure && !(declared.Measure ?? DefaultMeasure))
         {
             return gating;
@@ -43,6 +44,7 @@ internal sealed class RunOptionsResolver
         TestTimeout = inner.TestTimeout ?? outer.TestTimeout,
         Strict = inner.Strict ?? outer.Strict,
         Measure = inner.Measure ?? outer.Measure,
+        Redact = inner.Redact ?? outer.Redact,
     };
 
     private static int TestTimeoutFor(int runs) =>

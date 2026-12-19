@@ -2,6 +2,7 @@ import { Aggregator } from '../aggregator.util.js';
 import type { JudgeStamp } from '../judge-stamp.js';
 import { Measurer } from '../measurer.util.js';
 import { Reporter } from '../reporter.util.js';
+import type { RedactLevel } from '../redact-level.js';
 import type { ReportSettings } from '../report-settings.js';
 import type { RunGate } from '../run-options.js';
 import type { RunResult } from '../run-result.js';
@@ -23,6 +24,7 @@ type RenderInput = RunGate & {
   results: NeutralRunRecord[];
   stamp?: JudgeStamp;
   measure?: MeasureSettings;
+  redact?: RedactLevel;
 };
 
 class ReportFixtureHarness {
@@ -35,6 +37,7 @@ class ReportFixtureHarness {
       results: records,
       stamp,
       measure,
+      redact,
     } = input as RenderInput;
     const reporter = new Reporter(
       () => settings,
@@ -42,14 +45,20 @@ class ReportFixtureHarness {
     );
     const results = records.map((record) => NeutralRun.result(record));
     return FixtureOutcome.rendered(() =>
-      ReportFixtureHarness.rendered(reporter, results, { runs, threshold }, ending, measure),
+      ReportFixtureHarness.rendered(
+        reporter,
+        results,
+        { runs, threshold, redact },
+        ending,
+        measure,
+      ),
     );
   }
 
   private static rendered(
     reporter: Reporter,
     results: RunResult[],
-    options: RunGate,
+    options: RunGate & { redact?: RedactLevel },
     ending: Ending,
     measure?: MeasureSettings,
   ): string {

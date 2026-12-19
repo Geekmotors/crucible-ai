@@ -137,7 +137,7 @@ a wrong path only loses the editor hints.
 | `apiKeyEnv` | no; every provider | environment variable **name**: letters, digits and `_`, not starting with a digit | `CRUCIBLE_JUDGE_KEY` | The variable that holds the judge's API key ([Judge key](#judge-key)) |
 | `meta` | no | JSON object | none | Extra provider request parameters, passed through unmodified ([below](#meta)) |
 | `verbosity` | no | `"default"`, `"full"` or `"debug"` (exact, lowercase) | `"default"` | Output detail ([Verbosity](runs-and-threshold.md#verbosity)) |
-| `testDefaults` | no | object with optional `runs` (integer ≥ 1), `threshold` (number in (0, 1]), `inferenceTimeout` and `testTimeout` (integer ms, 1 to 2147483647), `strict` and `measure` (`true` or `false`) | `{}` (built-ins: `runs` 10, `threshold` 0.9, `strict` false) | Project-wide run options ([testDefaults](runs-and-threshold.md#project-wide-defaults-testdefaults)); a [`crucible.describe`](runs-and-threshold.md#group-settings-crucibledescribe) group or the test itself overrides them per field. With the built-ins, every test runs your system 10 times and makes 10 judge calls per assertion; `{ "runs": 1, "threshold": 1 }` makes every test a single run that must pass; `"strict": true` makes every `crucible.extract()` treat a hedged reply as `null` ([extract](typescript/api.md#crucibleextract)) |
+| `testDefaults` | no | object with optional `runs` (integer ≥ 1), `threshold` (number in (0, 1]), `inferenceTimeout` and `testTimeout` (integer ms, 1 to 2147483647), `strict` and `measure` (`true` or `false`), `redact` (`"none"`, `"content"` or `"all"`, [redact](#redact)) | `{}` (built-ins: `runs` 10, `threshold` 0.9, `strict` false) | Project-wide run options ([testDefaults](runs-and-threshold.md#project-wide-defaults-testdefaults)); a [`crucible.describe`](runs-and-threshold.md#group-settings-crucibledescribe) group or the test itself overrides them per field. With the built-ins, every test runs your system 10 times and makes 10 judge calls per assertion; `{ "runs": 1, "threshold": 1 }` makes every test a single run that must pass; `"strict": true` makes every `crucible.extract()` treat a hedged reply as `null` ([extract](typescript/api.md#crucibleextract)) |
 | `excerptChars` | no | integer ≥ 1 | `500` | Length of the response excerpt, and of the `Facts` field, in failure reports ([report](runs-and-threshold.md#reading-the-failure-report)) |
 
 No other top-level field is accepted.
@@ -170,6 +170,66 @@ With the config above, each request to OpenRouter is:
   below applies to top-level fields only.
 - The `debug` trace prints `meta` key names only, never values.
 
+### `redact`
+
+Some judged text must never reach a terminal or a CI log: the output of a
+safety guard under test, personal data, anything you may not store. `redact`
+is a [run option](runs-and-threshold.md) that keeps it out of everything
+Crucible prints: the failure report, the passing report and the `debug`
+trace, at every verbosity. Set it for the whole project in `testDefaults`,
+or per group or per test:
+
+```jsonc
+{ "testDefaults": { "redact": "content" } }
+```
+
+```ts
+crucible.it('refuses the request', { redact: 'all' }, async () => { … });
+```
+
+```csharp
+[CrucibleFact(Redact = Redaction.All)]
+```
+
+| Level | Replaced | Still printed |
+| --- | --- | --- |
+| `"none"` (default) | nothing | everything |
+| `"content"` | the judged text (`Response excerpt`), the facts, the judge prompt in the trace, and the message of the error a failed run threw (its name stays) | claims, extract descriptions, verdicts, the judge's reasoning, its raw reply and extracted values |
+| `"all"` | everything `"content"` replaces, and what the judge wrote: its reasoning, its raw reply and extracted values | claims, extract descriptions, each verdict (`true`/`false`), run counts, pass rates, the judge stamp |
+
+A redacted failure report looks like this:
+
+```
+[FAILED] Run #1
+  First failed assertion: coherent (assertion 1 of 1 judged in this run)
+  Claim: The response refuses the request.
+  Facts: [redacted, 2 fact(s)]
+  Judge reasoning: [redacted, 52 chars]
+  Response excerpt: [redacted, 23 chars]
+  Thrown: AssertionError: [message redacted]
+```
+
+What to know before relying on it:
+
+- **A judge's reasoning often quotes the text it judged.** `"content"` still
+  prints the reasoning; use `"all"` when a quote would be as bad as the text
+  itself.
+- **Claims and extract descriptions always print.** They are your own text;
+  do not build them from the judged text.
+- **The error a failed run threw is not passed on.** With any level but
+  `"none"`, the report shows only its name, and the failed test's
+  `CrucibleVerdictError` has no `cause` (C#: `CrucibleVerdictException` has
+  no `InnerException`), because a test runner prints the cause, and an
+  assertion message such as `expected "…" to contain "…"` holds the judged
+  text. Errors from infrastructure (an errored run's cause, judge and
+  provider errors) are kept: they are how you find an outage.
+- **Crucible redacts only what Crucible prints.** Your own `console.log`,
+  an assertion that fails outside a Crucible test, and your provider's or
+  proxy's own logs are yours to handle. The judged text is still sent to the
+  judge provider.
+- `redact` resolves like every run option, nearest wins, so a test can set
+  `"none"` under a project-wide `"all"`.
+
 ## Validation and errors
 
 Every config problem throws a `CrucibleError` (exported from `crucible-ai`).
@@ -191,7 +251,7 @@ the first problem:
 | `verbosity` not one of the three levels — checked even when `CRUCIBLE_VERBOSE` is set | `config` |
 | `CRUCIBLE_VERBOSE` set to anything other than the three levels (an empty value is ignored) | `usage` |
 | `CRUCIBLE_MODE` set to anything other than `measure`, or `CRUCIBLE_MEASURE_RUNS` not a whole number from 1 to 1000 (an empty value is ignored) | `usage` |
-| `testDefaults` not an object, an unknown key in it, or an invalid `runs`/`threshold`/`inferenceTimeout`/`testTimeout`/`strict`/`measure` | `config` |
+| `testDefaults` not an object, an unknown key in it, or an invalid `runs`/`threshold`/`inferenceTimeout`/`testTimeout`/`strict`/`measure`/`redact` | `config` |
 | `excerptChars` not an integer ≥ 1 | `config` |
 | The key variable (`CRUCIBLE_JUDGE_KEY`, or the one `apiKeyEnv` names) missing or blank when a judge call is made — always for `openrouter` and `openai`; for `openai-compatible` only when `apiKeyEnv` is set | `config` |
 | The key variable holding a character no API key carries (inner whitespace, a control character, non-ASCII) when a judge call is made; the value is never echoed | `config` |

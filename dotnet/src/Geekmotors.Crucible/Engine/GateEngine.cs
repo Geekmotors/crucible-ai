@@ -38,7 +38,7 @@ internal sealed class GateEngine(Func<EngineSession> session, TimeProvider time)
         session.Trace.Write(new TestStartedEvent(options.ExecutedRuns, options.Threshold, options.TestTimeout));
         var halt = new CancellationTokenSource();
         var runs = Enumerable.Range(1, options.ExecutedRuns).Select(number => new RunState(number, options, session, halt.Token)).ToArray();
-        var batch = new RunBatch(runs, session.Trace);
+        var batch = new RunBatch(runs, session.Trace, options.Redact);
         BatchEnd end;
         using (time.CreateTimer(_ => batch.Expire(options.TestTimeout), null, TimeSpan.FromMilliseconds(options.TestTimeout), Timeout.InfiniteTimeSpan))
         using (request.Cancellation.Register(() => batch.Cancel(request.Cancellation)))
@@ -125,7 +125,7 @@ internal sealed class GateEngine(Func<EngineSession> session, TimeProvider time)
         {
             ExceptionDispatchInfo.Capture(rethrow).Throw();
         }
-        var record = new TestRecord(options.ExecutedRuns, options.Threshold, end.Ending, end.Runs.Select(run => run.Result).ToArray());
+        var record = new TestRecord(options.ExecutedRuns, options.Threshold, end.Ending, end.Runs.Select(run => run.Result).ToArray(), options.Redact);
         switch (end.Ending)
         {
             case ExpiredEnding expired:
@@ -152,8 +152,10 @@ internal sealed class GateEngine(Func<EngineSession> session, TimeProvider time)
         var (outcome, status) = verdict.Outcome == VerdictZone.Failed
             ? (VerdictOutcome.Failed, RunStatus.Failed)
             : (VerdictOutcome.Errored, RunStatus.Errored);
-        throw new CrucibleVerdictException(
-            outcome, session.Reports.Render(record), end.Runs.FirstOrDefault(run => run.Result.Status == status)?.Thrown);
+        var thrown = outcome == VerdictOutcome.Failed && options.Redact != Redaction.None
+            ? null
+            : end.Runs.FirstOrDefault(run => run.Result.Status == status)?.Thrown;
+        throw new CrucibleVerdictException(outcome, session.Reports.Render(record), thrown);
     }
 
     private void Measure(BatchEnd end, ResolvedRunOptions options, EngineSession session, TestRecord record, string? name)

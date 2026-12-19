@@ -317,6 +317,14 @@ system under test throws errors, or produces responses, that contain secrets
 or personal data, they are printed. Keep secrets out of test fixtures and
 error messages.
 
+When the judged text itself must not reach a log (a safety guard's output,
+personal data), set the [`redact`](configuration.md#redact) run option, on
+the test or for the whole project in `testDefaults`. `"content"` replaces
+the response, the facts, the judge prompt and the message of the error a
+failed run threw; `"all"` also replaces the judge's reasoning, raw reply and
+extracted values. Claims and extraction descriptions still print, and so
+does anything your own code logs.
+
 ## Everything you judge leaves your machine
 
 Each `coherent()` call sends the facts, the response and the claim to
@@ -326,6 +334,8 @@ model provider serving your chosen model. Treat every fact you pass and everythi
 fixtures, not production data, and check the provider's data policy
 (OpenRouter's provider routing settings can restrict where requests go,
 through `meta`). Only a local server such as Ollama keeps it on your machine.
+[`redact`](configuration.md#redact) changes what Crucible prints, not what it
+sends: the judge still receives everything.
 
 ## Runs spend in parallel
 

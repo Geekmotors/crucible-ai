@@ -6,6 +6,24 @@ of `Geekmotors.Crucible`. The project follows [Semantic Versioning](https://semv
 may contain breaking changes, and they are marked **Breaking** below. The TypeScript package `crucible-ai` has its own
 [changelog](https://github.com/Geekmotors/crucible-ai/blob/main/typescript/CHANGELOG.md).
 
+## Unreleased
+
+### Added
+
+- `Redact` on `[CrucibleFact]`, `[CrucibleTheory]`, `[Crucible]`, `RunOptions` and in `testDefaults` (`"redact"`) keeps
+  judged text out of everything Crucible prints, for suites whose inputs must not reach a CI log.
+  `Redaction.Content` replaces the judged text, the facts, the judge prompt in the debug trace and the message of the
+  exception a failed run threw (the failed test's `CrucibleVerdictException` then has no `InnerException`).
+  `Redaction.All` also replaces the judge's reasoning, its raw reply and extracted values, so only verdicts, counts
+  and pass rates remain. Claims and extract descriptions always print. Default `Redaction.None`. See
+  [redact](https://github.com/Geekmotors/crucible-ai/blob/main/docs/configuration.md#redact).
+
+### Changed
+
+- `Geekmotors.Crucible` now depends on `Microsoft.Extensions.AI.Abstractions` 11.1.0 (was 10.11.0). A project that
+  pins an older version must raise it. The update also moves the transitive `System.Text.Json` to 10.0.16, which
+  fixes GHSA-jhxf-6qff-p2jg and GHSA-mr7c-36pq-2g89.
+
 ## 0.3.0
 
 ### Added

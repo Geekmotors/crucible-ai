@@ -69,6 +69,10 @@ or keep both references at the same version. Release notes:
 run options for every test). The fields are the same in every language:
 [Configuration and providers](https://github.com/Geekmotors/crucible-ai/blob/main/docs/configuration.md).
 
+If the judged text must not reach a CI log, set `Redact = Redaction.Content` (or `Redaction.All`) on the test
+attribute, or `"redact"` in `testDefaults` for every test: reports and the debug trace then print placeholders instead
+([redact](https://github.com/Geekmotors/crucible-ai/blob/main/docs/configuration.md#redact)).
+
 Crucible reads it from the working directory the first time a Crucible test runs. xUnit runs tests with the build
 output folder as the working directory, so `Geekmotors.Crucible.Xunit` ships an MSBuild `build/` targets file that
 copies the file from beside your `.csproj` to the output folder on every build (`PreserveNewest`). You do not edit
