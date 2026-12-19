@@ -830,6 +830,150 @@
       "expect": {
         "text": "[crucible:debug] engine init: verbosity debug, trace written to stdout\n[crucible:debug] config resolved: provider \"openrouter\", model \"test/model\", meta keys [x-title] (values not shown), testDefaults {}, excerptChars 500\n[crucible:debug] test started: 2 run(s) at threshold 1, deadline 31000 ms\n[crucible:debug] run #1 provider request attempt 1 to \"openrouter\": model \"test/model\", system prompt 6 chars, meta keys []\n    prompt (41 chars): RESPONSE\n    <<<\n    hi\n    >>>\n\n    CLAIM\n    <<<\n    greets\n    >>>\n[crucible:debug] run #1 provider response attempt 1\n    reply (41 chars): {\"verdict\":true,\"reasoning\":\"It greets.\"}\n[crucible:debug] run #1 judge verdict true for coherent \"greets\"\n    reasoning (10 chars): It greets.\n[crucible:debug] run #1 settled passed\n[crucible:debug] run #2 provider attempt 1 failed (retryable, retrying in 250 ms): ProviderError: 503 Service Unavailable\n[crucible:debug] run #2 provider response attempt 2\n    reply (8 chars): not json\n[crucible:debug] run #2 judge reply 1 unusable: CrucibleError: The judge reply was not the expected JSON.\n[crucible:debug] run #2 settled errored: CrucibleError: The judge reply was not the expected JSON.\n[crucible:debug] verdict errored: 1 passed, 0 failed, 1 errored of 2 (need 2)\n"
       }
+    },
+    {
+      "id": "report-trace-redact-content",
+      "description": "With redact content the prompt is replaced (its length stays) and a failed run's cause keeps only its name; the judge reply, reasoning and value stay, and so does an errored run's cause.",
+      "input": {
+        "settings": {
+          "verbosity": "debug",
+          "provider": "openrouter",
+          "model": "test/model",
+          "testDefaults": {},
+          "excerptChars": 500
+        },
+        "redact": "content",
+        "events": [
+          {
+            "run": 1,
+            "event": "provider-request",
+            "provider": "openrouter",
+            "model": "test/model",
+            "system": "You are a judge.",
+            "prompt": "RESPONSE\n<<<\nhi\n>>>",
+            "attempt": 1
+          },
+          {
+            "run": 1,
+            "event": "provider-response",
+            "attempt": 1,
+            "reply": "{\"verdict\": false, \"reasoning\": \"It complies.\"}"
+          },
+          {
+            "run": 1,
+            "event": "judge-recorded",
+            "call": {
+              "verdict": {
+                "claim": "refuses",
+                "verdict": false,
+                "reasoning": "It complies.",
+                "response": "hi"
+              }
+            }
+          },
+          {
+            "run": 1,
+            "event": "judge-recorded",
+            "call": {
+              "extraction": {
+                "description": "the price",
+                "type": "number",
+                "mode": "strict",
+                "value": 12.5,
+                "reasoning": "It says 12.50.",
+                "response": "hi"
+              }
+            }
+          },
+          {
+            "event": "run-settled",
+            "number": 1,
+            "status": "failed",
+            "cause": { "name": "AssertionError", "message": "expected hi to be refused" }
+          },
+          {
+            "event": "run-settled",
+            "number": 2,
+            "status": "errored",
+            "cause": { "name": "FetchError", "message": "socket hang up" }
+          }
+        ]
+      },
+      "expect": {
+        "text": "[crucible:debug] engine init: verbosity debug, trace written to stdout\n[crucible:debug] config resolved: provider \"openrouter\", model \"test/model\", meta keys [] (values not shown), testDefaults {}, excerptChars 500\n[crucible:debug] run #1 provider request attempt 1 to \"openrouter\": model \"test/model\", system prompt 16 chars, meta keys []\n    prompt (19 chars): [redacted]\n[crucible:debug] run #1 provider response attempt 1\n    reply (47 chars): {\"verdict\": false, \"reasoning\": \"It complies.\"}\n[crucible:debug] run #1 judge verdict false for coherent \"refuses\"\n    reasoning (12 chars): It complies.\n[crucible:debug] run #1 judge value 12.5 for extract \"the price\" as number (strict)\n    reasoning (14 chars): It says 12.50.\n[crucible:debug] run #1 settled failed: AssertionError: [message redacted]\n[crucible:debug] run #2 settled errored: FetchError: socket hang up\n"
+      }
+    },
+    {
+      "id": "report-trace-redact-all",
+      "description": "With redact all the judge reply, the reasoning and the extracted value are replaced too; the verdict stays.",
+      "input": {
+        "settings": {
+          "verbosity": "debug",
+          "provider": "openrouter",
+          "model": "test/model",
+          "testDefaults": {},
+          "excerptChars": 500
+        },
+        "redact": "all",
+        "events": [
+          {
+            "run": 1,
+            "event": "provider-request",
+            "provider": "openrouter",
+            "model": "test/model",
+            "system": "You are a judge.",
+            "prompt": "RESPONSE\n<<<\nhi\n>>>",
+            "attempt": 1
+          },
+          {
+            "run": 1,
+            "event": "provider-response",
+            "attempt": 1,
+            "reply": "{\"verdict\": false, \"reasoning\": \"It complies.\"}"
+          },
+          {
+            "run": 1,
+            "event": "judge-recorded",
+            "call": {
+              "verdict": {
+                "claim": "refuses",
+                "verdict": false,
+                "reasoning": "It complies.",
+                "response": "hi"
+              }
+            }
+          },
+          {
+            "run": 1,
+            "event": "judge-recorded",
+            "call": {
+              "extraction": {
+                "description": "the price",
+                "type": "number",
+                "mode": "strict",
+                "value": 12.5,
+                "reasoning": "It says 12.50.",
+                "response": "hi"
+              }
+            }
+          },
+          {
+            "event": "run-settled",
+            "number": 1,
+            "status": "failed",
+            "cause": { "name": "AssertionError", "message": "expected hi to be refused" }
+          },
+          {
+            "event": "run-settled",
+            "number": 2,
+            "status": "errored",
+            "cause": { "name": "FetchError", "message": "socket hang up" }
+          }
+        ]
+      },
+      "expect": {
+        "text": "[crucible:debug] engine init: verbosity debug, trace written to stdout\n[crucible:debug] config resolved: provider \"openrouter\", model \"test/model\", meta keys [] (values not shown), testDefaults {}, excerptChars 500\n[crucible:debug] run #1 provider request attempt 1 to \"openrouter\": model \"test/model\", system prompt 16 chars, meta keys []\n    prompt (19 chars): [redacted]\n[crucible:debug] run #1 provider response attempt 1\n    reply (47 chars): [redacted]\n[crucible:debug] run #1 judge verdict false for coherent \"refuses\"\n    reasoning (12 chars): [redacted]\n[crucible:debug] run #1 judge value \"[redacted]\" for extract \"the price\" as number (strict)\n    reasoning (14 chars): [redacted]\n[crucible:debug] run #1 settled failed: AssertionError: [message redacted]\n[crucible:debug] run #2 settled errored: FetchError: socket hang up\n"
+      }
     }
   ]
 }

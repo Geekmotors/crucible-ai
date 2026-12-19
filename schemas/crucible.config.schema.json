@@ -91,6 +91,11 @@
           "description": "Measure tests instead of gating them: each test runs, never fails on its pass rate, and prints its pass rate, likely range and a suggested gate. CRUCIBLE_MODE=measure does the same for one invocation; CRUCIBLE_MEASURE_RUNS sets how many runs a measured test executes. crucible.describe and crucible.it options override it.",
           "type": "boolean",
           "default": false
+        },
+        "redact": {
+          "description": "What Crucible leaves out of its reports and debug trace. content replaces the judged text, the facts, the judge prompt and the message of the error a failed run threw; all also replaces the judge's reasoning, raw replies and extracted values, leaving verdicts and pass rates only. Claims and extract descriptions always print. crucible.describe and crucible.it options override it.",
+          "enum": ["none", "content", "all"],
+          "default": "none"
         }
       }
     }

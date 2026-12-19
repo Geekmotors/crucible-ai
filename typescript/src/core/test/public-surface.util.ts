@@ -43,6 +43,7 @@ class PublicSurface {
     testTimeout: true,
     strict: true,
     measure: true,
+    redact: true,
   };
 
   static coherentOptions: Record<keyof CoherentOptions, true> = { facts: true };

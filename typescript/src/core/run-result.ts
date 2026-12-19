@@ -1,3 +1,4 @@
+import type { RedactLevel } from './redact-level.js';
 import type { RunGate } from './run-options.js';
 import type { Measurement } from './measurement.js';
 import type { RunLedger } from './state.js';
@@ -23,7 +24,7 @@ type RunTally = {
 type VerdictSummary = {
   readonly results: readonly RunResult[];
   readonly tally: RunTally;
-  readonly options: RunGate;
+  readonly options: RunGate & { readonly redact?: RedactLevel };
 };
 
 type AbortSummary = Omit<VerdictSummary, 'tally'>;

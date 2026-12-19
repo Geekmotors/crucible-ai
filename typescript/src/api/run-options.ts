@@ -57,6 +57,19 @@ type RunOptions = {
    * @default the enclosing crucible.describe, else testDefaults.measure, else false
    */
   readonly measure?: ResolvableRunOptions['measure'];
+  /**
+   * What Crucible leaves out of everything it prints for this test: the
+   * failure report, the passing report and the debug trace. `'content'`
+   * replaces the judged text and the facts with their sizes, the judge
+   * prompt in the trace, and the message of the error a failed run threw
+   * (its name stays); the failed test's error then carries no `cause`.
+   * `'all'` also replaces what the judge wrote: its reasoning, its raw reply
+   * and extracted values, so only verdicts, counts and pass rates remain.
+   * Claims and extract descriptions are your own text and always print.
+   *
+   * @default the enclosing crucible.describe, else testDefaults.redact, else 'none'
+   */
+  readonly redact?: ResolvableRunOptions['redact'];
 };
 
 export type { RunOptions };

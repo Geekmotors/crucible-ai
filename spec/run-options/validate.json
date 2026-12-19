@@ -1196,6 +1196,60 @@
       "description": "measure set to undefined counts as missing, so the test options are valid.",
       "input": { "source": "test", "options": { "measure": { "$special": "undefined" } } },
       "expect": { "value": {} }
+    },
+    {
+      "id": "run-options-validate-test-redact-content",
+      "description": "redact content is valid test options.",
+      "input": { "source": "test", "options": { "redact": "content" } },
+      "expect": { "value": { "redact": "content" } }
+    },
+    {
+      "id": "run-options-validate-group-redact-all",
+      "description": "redact all is valid group options.",
+      "input": { "source": "group", "options": { "redact": "all" } },
+      "expect": { "value": { "redact": "all" } }
+    },
+    {
+      "id": "run-options-validate-config-redact-none",
+      "description": "redact none is valid config options.",
+      "input": { "source": "config", "options": { "redact": "none" } },
+      "expect": { "value": { "redact": "none" } }
+    },
+    {
+      "id": "run-options-validate-test-redact-unset",
+      "description": "redact set to undefined counts as missing, so the test options are valid.",
+      "input": { "source": "test", "options": { "redact": { "$special": "undefined" } } },
+      "expect": { "value": {} }
+    },
+    {
+      "id": "run-options-validate-test-redact-unknown",
+      "description": "redact of an unknown level is a usage error in test options.",
+      "input": { "source": "test", "options": { "redact": "everything" } },
+      "expect": { "error": { "kind": "usage" } }
+    },
+    {
+      "id": "run-options-validate-test-redact-wrong-case",
+      "description": "redact levels are case-sensitive.",
+      "input": { "source": "test", "options": { "redact": "ALL" } },
+      "expect": { "error": { "kind": "usage" } }
+    },
+    {
+      "id": "run-options-validate-group-redact-boolean",
+      "description": "redact of true is a usage error in group options.",
+      "input": { "source": "group", "options": { "redact": true } },
+      "expect": { "error": { "kind": "usage" } }
+    },
+    {
+      "id": "run-options-validate-config-redact-unknown",
+      "description": "redact of an unknown level is a config error in config options.",
+      "input": { "source": "config", "options": { "redact": "full" } },
+      "expect": { "error": { "kind": "config" } }
+    },
+    {
+      "id": "run-options-validate-config-redact-null",
+      "description": "redact of null is a config error in config options.",
+      "input": { "source": "config", "options": { "redact": null } },
+      "expect": { "error": { "kind": "config" } }
     }
   ]
 }

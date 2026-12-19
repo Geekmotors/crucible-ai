@@ -11,6 +11,7 @@ import { TimeBudget } from './time-budget.util.js';
 import type { RunLedger } from './state.js';
 import { TraceReporter } from './trace-reporter.js';
 import { CrucibleVerdictError } from './verdict-error.js';
+import type { VerdictOutcome } from './verdict-error.js';
 
 type Rethrow = { readonly rethrow: unknown };
 
@@ -160,8 +161,19 @@ class Runner {
     throw new CrucibleVerdictError(
       outcome,
       this.reporter.renderVerdict({ results, tally, options }),
-      results.find((result) => result.status === outcome)?.cause,
+      this.verdictCause(results, outcome, options),
     );
+  }
+
+  private verdictCause(
+    results: readonly RunResult[],
+    outcome: VerdictOutcome,
+    options: ResolvedRunOptions,
+  ): unknown {
+    if (outcome === 'failed' && options.redact !== 'none') {
+      return undefined;
+    }
+    return results.find((result) => result.status === outcome)?.cause;
   }
 
   private async runBatch(body: RunBody, options: ResolvedRunOptions): Promise<Batch> {
@@ -206,7 +218,7 @@ class Runner {
           return;
         }
         settled[index] = outcome;
-        this.trace.runSettled(index + 1, outcome);
+        this.trace.runSettled(index + 1, outcome, options.redact);
         if (this.isFatal(outcome)) {
           controller.abort();
           const results = this.discardUnsettled(runs, settled);
@@ -250,6 +262,7 @@ class Runner {
       run,
       options.inferenceTimeout,
       options.strict,
+      options.redact,
     );
   }
 

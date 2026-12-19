@@ -19,6 +19,7 @@ import { VerbosityLevel } from './test/verbosity-level.enum.js';
 import { CrucibleVerdictError } from './verdict-error.js';
 import { Capture } from './test/capture.util.js';
 import { CustomTimeout } from './test/custom-timeout.enum.js';
+import { JudgedSecret } from './test/judged-secret.enum.js';
 import { MeasuredTestName } from './test/measured-test-name.enum.js';
 import { RegistryHarness } from '../providers/test/registry-harness.util.js';
 import { TransportHarness } from '../providers/test/transport-harness.util.js';
@@ -540,5 +541,69 @@ describe('Runner — measure mode', () => {
         measure: true,
       }).ceilingFor({ testTimeout: CustomTimeout.Long }),
     ).toBe(TimeBudget.TIMER_MAX_MS);
+  });
+});
+
+describe('Runner — redact', () => {
+  it('keeps the message of a failed run in the report when nothing redacts', async () => {
+    const error = await RunnerHarness.redactedRejection(new Error(JudgedSecret.Text), {});
+    expect((error as Error).message).toContain(JudgedSecret.Text);
+  });
+
+  it('leaves the message of a failed run out of the report when redact is content', async () => {
+    const error = await RunnerHarness.redactedRejection(new Error(JudgedSecret.Text), {
+      redact: 'content',
+    });
+    expect((error as Error).message).not.toContain(JudgedSecret.Text);
+  });
+
+  it('leaves a thrown value that is not an error out of the report when redact is content', async () => {
+    const error = await RunnerHarness.redactedRejection(JudgedSecret.Text, { redact: 'content' });
+    expect((error as Error).message).not.toContain(JudgedSecret.Text);
+  });
+
+  it('redacts a test that declares nothing when testDefaults sets redact', async () => {
+    const error = await RunnerHarness.redactedRejection(
+      new Error(JudgedSecret.Text),
+      {},
+      { redact: 'all' },
+    );
+    expect((error as Error).message).not.toContain(JudgedSecret.Text);
+  });
+
+  it('gives a failed verdict no cause when redact is content', async () => {
+    const error = await RunnerHarness.redactedRejection(new Error(JudgedSecret.Text), {
+      redact: 'content',
+    });
+    expect((error as CrucibleVerdictError).cause).toBeUndefined();
+  });
+
+  it('keeps the cause of an errored verdict when redact is all', async () => {
+    const cause = new CrucibleError('infra', ProviderFault.InvalidKey, { retryable: true });
+    const error = await RunnerHarness.redactedRejection(cause, { redact: 'all' });
+    expect((error as CrucibleVerdictError).cause).toBe(cause);
+  });
+
+  it('leaves the message of a failed run out of the debug trace when redact is content', async () => {
+    const output = await RunnerHarness.redactedTrace(
+      () => RunnerHarness.throwing(new Error(JudgedSecret.Text)),
+      { redact: 'content' },
+    );
+    expect(output).not.toContain(JudgedSecret.Text);
+  });
+
+  it('shows the judge prompt of a run in the debug trace when nothing redacts', async () => {
+    const output = await RunnerHarness.redactedTrace(
+      RunnerHarness.prompting(JudgedSecret.Text),
+      {},
+    );
+    expect(output).toContain(JudgedSecret.Text);
+  });
+
+  it('leaves the judge prompt of a run out of the debug trace when redact is content', async () => {
+    const output = await RunnerHarness.redactedTrace(RunnerHarness.prompting(JudgedSecret.Text), {
+      redact: 'content',
+    });
+    expect(output).not.toContain(JudgedSecret.Text);
   });
 });

@@ -187,6 +187,18 @@
         "run-options-resolve-measure-test-over-group",
         "run-options-validate-test-measure-string"
       ]
+    },
+    {
+      "name": "redact",
+      "docs": "docs/configuration.md#redact",
+      "default": "none",
+      "valid": "none, content or all",
+      "values": ["none", "content", "all"],
+      "fixtures": [
+        "run-options-resolve-redact-from-test",
+        "run-options-resolve-redact-test-over-group",
+        "run-options-validate-test-redact-unknown"
+      ]
     }
   ],
   "callOptions": [
@@ -998,6 +1010,54 @@
         "report-render-measured-below-target",
         "report-render-measured-stopped-early-multi-line-claim"
       ]
+    },
+    {
+      "name": "redact: response",
+      "operation": "report/render",
+      "text": "  Response excerpt: [redacted, ",
+      "fixtures": ["report-render-redact-content"]
+    },
+    {
+      "name": "redact: facts",
+      "operation": "report/render",
+      "text": "  Facts: [redacted, 2 fact(s)]",
+      "fixtures": ["report-render-redact-content"]
+    },
+    {
+      "name": "redact: thrown message",
+      "operation": "report/render",
+      "text": "  Thrown: AssertionError: [message redacted]",
+      "fixtures": ["report-render-redact-content"]
+    },
+    {
+      "name": "redact: judge reasoning",
+      "operation": "report/render",
+      "text": "  Judge reasoning: [redacted, ",
+      "fixtures": ["report-render-redact-all"]
+    },
+    {
+      "name": "redact: extraction value",
+      "operation": "report/render",
+      "text": "→ \"[redacted]\"",
+      "fixtures": ["report-render-redact-all-extraction"]
+    },
+    {
+      "name": "trace: redacted prompt",
+      "operation": "report/trace",
+      "text": " chars): [redacted]\n",
+      "fixtures": ["report-trace-redact-content"]
+    },
+    {
+      "name": "trace: redacted failed cause",
+      "operation": "report/trace",
+      "text": "settled failed: AssertionError: [message redacted]",
+      "fixtures": ["report-trace-redact-content"]
+    },
+    {
+      "name": "trace: redacted judge value",
+      "operation": "report/trace",
+      "text": "judge value \"[redacted]\" for extract",
+      "fixtures": ["report-trace-redact-all"]
     }
   ]
 }

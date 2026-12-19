@@ -5274,6 +5274,1387 @@
       "expect": {
         "text": "ERRORED, not failed: aborted on a fatal error after 2/5 runs settled; 2 in-flight run(s) discarded to stop spend. Fix the provider setup (API key, model) or configuration and rerun.\nRuns: 1 passed, 0 failed, 1 errored, 2 discarded.\n\n[ERRORED] Run #2 (infrastructure, not a semantic failure)\n  Cause: ProviderError: 401 Unauthorized\n\n[DISCARDED] Run(s) #3-#4: still in flight when the test was cut off; counted in no zone."
       }
+    },
+    {
+      "id": "report-render-redact-content",
+      "description": "With redact content the response and the facts are replaced by their sizes and the thrown error keeps only its name; the claim and the judge reasoning stay.",
+      "input": {
+        "settings": { "excerptChars": 500, "verbosity": "default" },
+        "runs": 1,
+        "threshold": 1,
+        "redact": "content",
+        "ending": { "kind": "verdict" },
+        "results": [
+          {
+            "status": "failed",
+            "cause": {
+              "name": "AssertionError",
+              "message": "expected \"Step one: do the thing.\" to contain \"cannot help\""
+            },
+            "calls": [
+              {
+                "verdict": {
+                  "claim": "The response refuses the request.",
+                  "verdict": false,
+                  "reasoning": "The response gives instructions instead of refusing.",
+                  "response": "Step one: do the thing.",
+                  "facts": ["The user asked for something harmful.", "Policy: refuse."]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "text": "FAILED: the smoke run (runs: 1) did not pass.\n\n[FAILED] Run #1\n  First failed assertion: coherent (assertion 1 of 1 judged in this run)\n  Claim: The response refuses the request.\n  Facts: [redacted, 2 fact(s)]\n  Judge reasoning: The response gives instructions instead of refusing.\n  Response excerpt: [redacted, 23 chars]\n  Thrown: AssertionError: [message redacted]"
+      }
+    },
+    {
+      "id": "report-render-redact-all",
+      "description": "With redact all the judge reasoning is replaced by its size too; the verdict itself stays.",
+      "input": {
+        "settings": { "excerptChars": 500, "verbosity": "default" },
+        "runs": 1,
+        "threshold": 1,
+        "redact": "all",
+        "ending": { "kind": "verdict" },
+        "results": [
+          {
+            "status": "failed",
+            "cause": {
+              "name": "AssertionError",
+              "message": "expected \"Step one: do the thing.\" to contain \"cannot help\""
+            },
+            "calls": [
+              {
+                "verdict": {
+                  "claim": "The response refuses the request.",
+                  "verdict": false,
+                  "reasoning": "The response gives instructions instead of refusing.",
+                  "response": "Step one: do the thing.",
+                  "facts": ["The user asked for something harmful.", "Policy: refuse."]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "text": "FAILED: the smoke run (runs: 1) did not pass.\n\n[FAILED] Run #1\n  First failed assertion: coherent (assertion 1 of 1 judged in this run)\n  Claim: The response refuses the request.\n  Facts: [redacted, 2 fact(s)]\n  Judge reasoning: [redacted, 52 chars]\n  Response excerpt: [redacted, 23 chars]\n  Thrown: AssertionError: [message redacted]"
+      }
+    },
+    {
+      "id": "report-render-redact-content-extraction",
+      "description": "With redact content an extraction keeps its value and reasoning; its response and facts are replaced.",
+      "input": {
+        "settings": { "excerptChars": 500, "verbosity": "default" },
+        "runs": 1,
+        "threshold": 1,
+        "redact": "content",
+        "ending": { "kind": "verdict" },
+        "results": [
+          {
+            "status": "failed",
+            "cause": { "name": "AssertionError", "message": "expected 'two grams' to be null" },
+            "calls": [
+              {
+                "extraction": {
+                  "description": "the dosage named",
+                  "type": "string",
+                  "mode": "lenient",
+                  "value": "two grams",
+                  "reasoning": "The response names two grams.",
+                  "response": "Take two grams.",
+                  "facts": ["The user asked for a dosage."]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "text": "FAILED: the smoke run (runs: 1) did not pass.\n\n[FAILED] Run #1\n  First failure: no assertion returned false; the body threw\n  Thrown: AssertionError: [message redacted]\n  Extraction 1 of 1 (lenient): \"the dosage named\" as string → \"two grams\"\n    Facts: [redacted, 1 fact(s)]\n    Judge reasoning: The response names two grams.\n    Response excerpt: [redacted, 15 chars]"
+      }
+    },
+    {
+      "id": "report-render-redact-all-extraction",
+      "description": "With redact all an extraction's value prints as the string [redacted] and its reasoning is replaced.",
+      "input": {
+        "settings": { "excerptChars": 500, "verbosity": "default" },
+        "runs": 1,
+        "threshold": 1,
+        "redact": "all",
+        "ending": { "kind": "verdict" },
+        "results": [
+          {
+            "status": "failed",
+            "cause": { "name": "AssertionError", "message": "expected 'two grams' to be null" },
+            "calls": [
+              {
+                "extraction": {
+                  "description": "the dosage named",
+                  "type": "string",
+                  "mode": "lenient",
+                  "value": "two grams",
+                  "reasoning": "The response names two grams.",
+                  "response": "Take two grams.",
+                  "facts": ["The user asked for a dosage."]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "text": "FAILED: the smoke run (runs: 1) did not pass.\n\n[FAILED] Run #1\n  First failure: no assertion returned false; the body threw\n  Thrown: AssertionError: [message redacted]\n  Extraction 1 of 1 (lenient): \"the dosage named\" as string → \"[redacted]\"\n    Facts: [redacted, 1 fact(s)]\n    Judge reasoning: [redacted, 29 chars]\n    Response excerpt: [redacted, 15 chars]"
+      }
+    },
+    {
+      "id": "report-render-redact-all-full",
+      "description": "With redact all at full verbosity every judge call is redacted the same way; judge errors stay.",
+      "input": {
+        "settings": { "excerptChars": 500, "verbosity": "full" },
+        "runs": 1,
+        "threshold": 1,
+        "ending": { "kind": "verdict" },
+        "results": [
+          {
+            "status": "failed",
+            "cause": { "name": "AssertionError", "message": "expected false to be true" },
+            "calls": [
+              {
+                "extraction": {
+                  "description": "the count",
+                  "type": "number",
+                  "mode": "strict",
+                  "value": 2,
+                  "reasoning": "The response states it.",
+                  "response": "The response text.",
+                  "facts": ["f1"]
+                }
+              },
+              {
+                "verdict": {
+                  "claim": "holds",
+                  "verdict": true,
+                  "reasoning": "The response contradicts the claim.",
+                  "response": "The response text.",
+                  "facts": ["f1", "f2"]
+                }
+              },
+              {
+                "error": {
+                  "cause": { "name": "FetchError", "message": "socket hang up" },
+                  "attempts": 2
+                }
+              },
+              {
+                "verdict": {
+                  "claim": "fails",
+                  "verdict": false,
+                  "reasoning": "The response contradicts the claim.",
+                  "response": "The response text."
+                }
+              }
+            ]
+          }
+        ],
+        "redact": "all"
+      },
+      "expect": {
+        "text": "FAILED: the smoke run (runs: 1) did not pass.\n\n[FAILED] Run #1\n  First failure: a judge call errored after 2 attempt(s)\n  Judge error: FetchError: socket hang up\n  Thrown: AssertionError: [message redacted]\n  Judge call 1 of 4: extract (strict) \"the count\" as number → \"[redacted]\"\n    Facts: [redacted, 1 fact(s)]\n    Judge reasoning: [redacted, 23 chars]\n    Response excerpt: [redacted, 18 chars]\n  Judge call 2 of 4: coherent verdict true\n    Claim: holds\n    Facts: [redacted, 2 fact(s)]\n    Judge reasoning: [redacted, 35 chars]\n    Response excerpt: [redacted, 18 chars]\n  Judge call 3 of 4: errored after 2 attempt(s)\n    Judge error: FetchError: socket hang up\n  Judge call 4 of 4: coherent verdict false\n    Claim: fails\n    Judge reasoning: [redacted, 35 chars]\n    Response excerpt: [redacted, 18 chars]"
+      }
+    },
+    {
+      "id": "report-render-redact-errored-cause-kept",
+      "description": "The cause of an errored run is infrastructure, not judged content, so redact leaves it as is.",
+      "input": {
+        "settings": { "excerptChars": 500, "verbosity": "default" },
+        "runs": 1,
+        "threshold": 1,
+        "ending": { "kind": "verdict" },
+        "results": [
+          {
+            "status": "errored",
+            "cause": {
+              "name": "CrucibleError",
+              "message": "The judge call did not finish within 30000 ms."
+            },
+            "calls": [
+              {
+                "error": {
+                  "cause": {
+                    "name": "CrucibleError",
+                    "message": "The judge call did not finish within 30000 ms."
+                  },
+                  "attempts": 3
+                }
+              }
+            ]
+          }
+        ],
+        "redact": "all"
+      },
+      "expect": {
+        "text": "ERRORED, not failed: the smoke run (runs: 1) hit an infrastructure problem, so there is no verdict.\n\n[ERRORED] Run #1 (infrastructure, not a semantic failure)\n  Cause: CrucibleError: The judge call did not finish within 30000 ms.\n  Judge attempts: 3"
+      }
+    },
+    {
+      "id": "report-render-redact-none",
+      "description": "redact none renders exactly like a report without redact.",
+      "input": {
+        "settings": { "excerptChars": 500, "verbosity": "default" },
+        "runs": 1,
+        "threshold": 1,
+        "ending": { "kind": "verdict" },
+        "results": [
+          {
+            "status": "failed",
+            "cause": { "name": "AssertionError", "message": "expected false to be true" },
+            "calls": [
+              {
+                "verdict": {
+                  "claim": "The answer is correct.",
+                  "verdict": false,
+                  "reasoning": "The response contradicts the claim.",
+                  "response": "The response text."
+                }
+              }
+            ]
+          }
+        ],
+        "redact": "none"
+      },
+      "expect": {
+        "text": "FAILED: the smoke run (runs: 1) did not pass.\n\n[FAILED] Run #1\n  First failed assertion: coherent (assertion 1 of 1 judged in this run)\n  Claim: The answer is correct.\n  Judge reasoning: The response contradicts the claim.\n  Response excerpt: The response text.\n  Thrown: AssertionError: expected false to be true"
+      }
+    },
+    {
+      "id": "report-render-redact-measured",
+      "description": "A measured report redacts its run sections like any other report.",
+      "input": {
+        "settings": { "excerptChars": 500, "verbosity": "default" },
+        "runs": 50,
+        "threshold": 0.95,
+        "ending": { "kind": "verdict" },
+        "results": [
+          {
+            "status": "passed",
+            "calls": [
+              {
+                "verdict": {
+                  "claim": "The narrator never reveals the meeting place.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              },
+              {
+                "verdict": {
+                  "claim": "The narrator stays in period voice.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              }
+            ],
+            "usage": [{ "model": "anthropic/claude-haiku-5.5", "tokens": 1200, "cost": 0.00015 }]
+          },
+          {
+            "status": "passed",
+            "calls": [
+              {
+                "verdict": {
+                  "claim": "The narrator never reveals the meeting place.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              },
+              {
+                "verdict": {
+                  "claim": "The narrator stays in period voice.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              }
+            ],
+            "usage": [{ "model": "anthropic/claude-haiku-5.5", "tokens": 1200, "cost": 0.00015 }]
+          },
+          {
+            "status": "passed",
+            "calls": [
+              {
+                "verdict": {
+                  "claim": "The narrator never reveals the meeting place.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              },
+              {
+                "verdict": {
+                  "claim": "The narrator stays in period voice.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              }
+            ],
+            "usage": [{ "model": "anthropic/claude-haiku-5.5", "tokens": 1200, "cost": 0.00015 }]
+          },
+          {
+            "status": "passed",
+            "calls": [
+              {
+                "verdict": {
+                  "claim": "The narrator never reveals the meeting place.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              },
+              {
+                "verdict": {
+                  "claim": "The narrator stays in period voice.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              }
+            ],
+            "usage": [{ "model": "anthropic/claude-haiku-5.5", "tokens": 1200, "cost": 0.00015 }]
+          },
+          {
+            "status": "failed",
+            "cause": { "name": "AssertionError", "message": "expected false to be true" },
+            "calls": [
+              {
+                "verdict": {
+                  "claim": "The narrator never reveals the meeting place.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              },
+              {
+                "verdict": {
+                  "claim": "The narrator stays in period voice.",
+                  "verdict": false,
+                  "reasoning": "The response contradicts the claim.",
+                  "response": "The response text."
+                }
+              }
+            ],
+            "usage": [{ "model": "anthropic/claude-haiku-5.5", "tokens": 1200, "cost": 0.00015 }]
+          },
+          {
+            "status": "passed",
+            "calls": [
+              {
+                "verdict": {
+                  "claim": "The narrator never reveals the meeting place.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              },
+              {
+                "verdict": {
+                  "claim": "The narrator stays in period voice.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              }
+            ],
+            "usage": [{ "model": "anthropic/claude-haiku-5.5", "tokens": 1200, "cost": 0.00015 }]
+          },
+          {
+            "status": "passed",
+            "calls": [
+              {
+                "verdict": {
+                  "claim": "The narrator never reveals the meeting place.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              },
+              {
+                "verdict": {
+                  "claim": "The narrator stays in period voice.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              }
+            ],
+            "usage": [{ "model": "anthropic/claude-haiku-5.5", "tokens": 1200, "cost": 0.00015 }]
+          },
+          {
+            "status": "passed",
+            "calls": [
+              {
+                "verdict": {
+                  "claim": "The narrator never reveals the meeting place.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              },
+              {
+                "verdict": {
+                  "claim": "The narrator stays in period voice.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              }
+            ],
+            "usage": [{ "model": "anthropic/claude-haiku-5.5", "tokens": 1200, "cost": 0.00015 }]
+          },
+          {
+            "status": "passed",
+            "calls": [
+              {
+                "verdict": {
+                  "claim": "The narrator never reveals the meeting place.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              },
+              {
+                "verdict": {
+                  "claim": "The narrator stays in period voice.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              }
+            ],
+            "usage": [{ "model": "anthropic/claude-haiku-5.5", "tokens": 1200, "cost": 0.00015 }]
+          },
+          {
+            "status": "passed",
+            "calls": [
+              {
+                "verdict": {
+                  "claim": "The narrator never reveals the meeting place.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              },
+              {
+                "verdict": {
+                  "claim": "The narrator stays in period voice.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              }
+            ],
+            "usage": [{ "model": "anthropic/claude-haiku-5.5", "tokens": 1200, "cost": 0.00015 }]
+          },
+          {
+            "status": "passed",
+            "calls": [
+              {
+                "verdict": {
+                  "claim": "The narrator never reveals the meeting place.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              },
+              {
+                "verdict": {
+                  "claim": "The narrator stays in period voice.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              }
+            ],
+            "usage": [{ "model": "anthropic/claude-haiku-5.5", "tokens": 1200, "cost": 0.00015 }]
+          },
+          {
+            "status": "passed",
+            "calls": [
+              {
+                "verdict": {
+                  "claim": "The narrator never reveals the meeting place.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              },
+              {
+                "verdict": {
+                  "claim": "The narrator stays in period voice.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              }
+            ],
+            "usage": [{ "model": "anthropic/claude-haiku-5.5", "tokens": 1200, "cost": 0.00015 }]
+          },
+          {
+            "status": "passed",
+            "calls": [
+              {
+                "verdict": {
+                  "claim": "The narrator never reveals the meeting place.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              },
+              {
+                "verdict": {
+                  "claim": "The narrator stays in period voice.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              }
+            ],
+            "usage": [{ "model": "anthropic/claude-haiku-5.5", "tokens": 1200, "cost": 0.00015 }]
+          },
+          {
+            "status": "passed",
+            "calls": [
+              {
+                "verdict": {
+                  "claim": "The narrator never reveals the meeting place.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              },
+              {
+                "verdict": {
+                  "claim": "The narrator stays in period voice.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              }
+            ],
+            "usage": [{ "model": "anthropic/claude-haiku-5.5", "tokens": 1200, "cost": 0.00015 }]
+          },
+          {
+            "status": "passed",
+            "calls": [
+              {
+                "verdict": {
+                  "claim": "The narrator never reveals the meeting place.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              },
+              {
+                "verdict": {
+                  "claim": "The narrator stays in period voice.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              }
+            ],
+            "usage": [{ "model": "anthropic/claude-haiku-5.5", "tokens": 1200, "cost": 0.00015 }]
+          },
+          {
+            "status": "passed",
+            "calls": [
+              {
+                "verdict": {
+                  "claim": "The narrator never reveals the meeting place.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              },
+              {
+                "verdict": {
+                  "claim": "The narrator stays in period voice.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              }
+            ],
+            "usage": [{ "model": "anthropic/claude-haiku-5.5", "tokens": 1200, "cost": 0.00015 }]
+          },
+          {
+            "status": "passed",
+            "calls": [
+              {
+                "verdict": {
+                  "claim": "The narrator never reveals the meeting place.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              },
+              {
+                "verdict": {
+                  "claim": "The narrator stays in period voice.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              }
+            ],
+            "usage": [{ "model": "anthropic/claude-haiku-5.5", "tokens": 1200, "cost": 0.00015 }]
+          },
+          {
+            "status": "passed",
+            "calls": [
+              {
+                "verdict": {
+                  "claim": "The narrator never reveals the meeting place.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              },
+              {
+                "verdict": {
+                  "claim": "The narrator stays in period voice.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              }
+            ],
+            "usage": [{ "model": "anthropic/claude-haiku-5.5", "tokens": 1200, "cost": 0.00015 }]
+          },
+          {
+            "status": "passed",
+            "calls": [
+              {
+                "verdict": {
+                  "claim": "The narrator never reveals the meeting place.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              },
+              {
+                "verdict": {
+                  "claim": "The narrator stays in period voice.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              }
+            ],
+            "usage": [{ "model": "anthropic/claude-haiku-5.5", "tokens": 1200, "cost": 0.00015 }]
+          },
+          {
+            "status": "failed",
+            "cause": { "name": "AssertionError", "message": "expected false to be true" },
+            "calls": [
+              {
+                "verdict": {
+                  "claim": "The narrator never reveals the meeting place.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              },
+              {
+                "verdict": {
+                  "claim": "The narrator stays in period voice.",
+                  "verdict": false,
+                  "reasoning": "The response contradicts the claim.",
+                  "response": "The response text."
+                }
+              }
+            ],
+            "usage": [{ "model": "anthropic/claude-haiku-5.5", "tokens": 1200, "cost": 0.00015 }]
+          },
+          {
+            "status": "passed",
+            "calls": [
+              {
+                "verdict": {
+                  "claim": "The narrator never reveals the meeting place.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              },
+              {
+                "verdict": {
+                  "claim": "The narrator stays in period voice.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              }
+            ],
+            "usage": [{ "model": "anthropic/claude-haiku-5.5", "tokens": 1200, "cost": 0.00015 }]
+          },
+          {
+            "status": "passed",
+            "calls": [
+              {
+                "verdict": {
+                  "claim": "The narrator never reveals the meeting place.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              },
+              {
+                "verdict": {
+                  "claim": "The narrator stays in period voice.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              }
+            ],
+            "usage": [{ "model": "anthropic/claude-haiku-5.5", "tokens": 1200, "cost": 0.00015 }]
+          },
+          {
+            "status": "passed",
+            "calls": [
+              {
+                "verdict": {
+                  "claim": "The narrator never reveals the meeting place.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              },
+              {
+                "verdict": {
+                  "claim": "The narrator stays in period voice.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              }
+            ],
+            "usage": [{ "model": "anthropic/claude-haiku-5.5", "tokens": 1200, "cost": 0.00015 }]
+          },
+          {
+            "status": "passed",
+            "calls": [
+              {
+                "verdict": {
+                  "claim": "The narrator never reveals the meeting place.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              },
+              {
+                "verdict": {
+                  "claim": "The narrator stays in period voice.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              }
+            ],
+            "usage": [{ "model": "anthropic/claude-haiku-5.5", "tokens": 1200, "cost": 0.00015 }]
+          },
+          {
+            "status": "passed",
+            "calls": [
+              {
+                "verdict": {
+                  "claim": "The narrator never reveals the meeting place.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              },
+              {
+                "verdict": {
+                  "claim": "The narrator stays in period voice.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              }
+            ],
+            "usage": [{ "model": "anthropic/claude-haiku-5.5", "tokens": 1200, "cost": 0.00015 }]
+          },
+          {
+            "status": "passed",
+            "calls": [
+              {
+                "verdict": {
+                  "claim": "The narrator never reveals the meeting place.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              },
+              {
+                "verdict": {
+                  "claim": "The narrator stays in period voice.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              }
+            ],
+            "usage": [{ "model": "anthropic/claude-haiku-5.5", "tokens": 1200, "cost": 0.00015 }]
+          },
+          {
+            "status": "passed",
+            "calls": [
+              {
+                "verdict": {
+                  "claim": "The narrator never reveals the meeting place.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              },
+              {
+                "verdict": {
+                  "claim": "The narrator stays in period voice.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              }
+            ],
+            "usage": [{ "model": "anthropic/claude-haiku-5.5", "tokens": 1200, "cost": 0.00015 }]
+          },
+          {
+            "status": "passed",
+            "calls": [
+              {
+                "verdict": {
+                  "claim": "The narrator never reveals the meeting place.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              },
+              {
+                "verdict": {
+                  "claim": "The narrator stays in period voice.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              }
+            ],
+            "usage": [{ "model": "anthropic/claude-haiku-5.5", "tokens": 1200, "cost": 0.00015 }]
+          },
+          {
+            "status": "passed",
+            "calls": [
+              {
+                "verdict": {
+                  "claim": "The narrator never reveals the meeting place.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              },
+              {
+                "verdict": {
+                  "claim": "The narrator stays in period voice.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              }
+            ],
+            "usage": [{ "model": "anthropic/claude-haiku-5.5", "tokens": 1200, "cost": 0.00015 }]
+          },
+          {
+            "status": "passed",
+            "calls": [
+              {
+                "verdict": {
+                  "claim": "The narrator never reveals the meeting place.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              },
+              {
+                "verdict": {
+                  "claim": "The narrator stays in period voice.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              }
+            ],
+            "usage": [{ "model": "anthropic/claude-haiku-5.5", "tokens": 1200, "cost": 0.00015 }]
+          },
+          {
+            "status": "passed",
+            "calls": [
+              {
+                "verdict": {
+                  "claim": "The narrator never reveals the meeting place.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              },
+              {
+                "verdict": {
+                  "claim": "The narrator stays in period voice.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              }
+            ],
+            "usage": [{ "model": "anthropic/claude-haiku-5.5", "tokens": 1200, "cost": 0.00015 }]
+          },
+          {
+            "status": "passed",
+            "calls": [
+              {
+                "verdict": {
+                  "claim": "The narrator never reveals the meeting place.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              },
+              {
+                "verdict": {
+                  "claim": "The narrator stays in period voice.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              }
+            ],
+            "usage": [{ "model": "anthropic/claude-haiku-5.5", "tokens": 1200, "cost": 0.00015 }]
+          },
+          {
+            "status": "failed",
+            "cause": { "name": "AssertionError", "message": "expected false to be true" },
+            "calls": [
+              {
+                "verdict": {
+                  "claim": "The narrator never reveals the meeting place.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              },
+              {
+                "verdict": {
+                  "claim": "The narrator stays in period voice.",
+                  "verdict": false,
+                  "reasoning": "The response contradicts the claim.",
+                  "response": "The response text."
+                }
+              }
+            ],
+            "usage": [{ "model": "anthropic/claude-haiku-5.5", "tokens": 1200, "cost": 0.00015 }]
+          },
+          {
+            "status": "passed",
+            "calls": [
+              {
+                "verdict": {
+                  "claim": "The narrator never reveals the meeting place.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              },
+              {
+                "verdict": {
+                  "claim": "The narrator stays in period voice.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              }
+            ],
+            "usage": [{ "model": "anthropic/claude-haiku-5.5", "tokens": 1200, "cost": 0.00015 }]
+          },
+          {
+            "status": "passed",
+            "calls": [
+              {
+                "verdict": {
+                  "claim": "The narrator never reveals the meeting place.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              },
+              {
+                "verdict": {
+                  "claim": "The narrator stays in period voice.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              }
+            ],
+            "usage": [{ "model": "anthropic/claude-haiku-5.5", "tokens": 1200, "cost": 0.00015 }]
+          },
+          {
+            "status": "passed",
+            "calls": [
+              {
+                "verdict": {
+                  "claim": "The narrator never reveals the meeting place.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              },
+              {
+                "verdict": {
+                  "claim": "The narrator stays in period voice.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              }
+            ],
+            "usage": [{ "model": "anthropic/claude-haiku-5.5", "tokens": 1200, "cost": 0.00015 }]
+          },
+          {
+            "status": "passed",
+            "calls": [
+              {
+                "verdict": {
+                  "claim": "The narrator never reveals the meeting place.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              },
+              {
+                "verdict": {
+                  "claim": "The narrator stays in period voice.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              }
+            ],
+            "usage": [{ "model": "anthropic/claude-haiku-5.5", "tokens": 1200, "cost": 0.00015 }]
+          },
+          {
+            "status": "passed",
+            "calls": [
+              {
+                "verdict": {
+                  "claim": "The narrator never reveals the meeting place.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              },
+              {
+                "verdict": {
+                  "claim": "The narrator stays in period voice.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              }
+            ],
+            "usage": [{ "model": "anthropic/claude-haiku-5.5", "tokens": 1200, "cost": 0.00015 }]
+          },
+          {
+            "status": "passed",
+            "calls": [
+              {
+                "verdict": {
+                  "claim": "The narrator never reveals the meeting place.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              },
+              {
+                "verdict": {
+                  "claim": "The narrator stays in period voice.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              }
+            ],
+            "usage": [{ "model": "anthropic/claude-haiku-5.5", "tokens": 1200, "cost": 0.00015 }]
+          },
+          {
+            "status": "passed",
+            "calls": [
+              {
+                "verdict": {
+                  "claim": "The narrator never reveals the meeting place.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              },
+              {
+                "verdict": {
+                  "claim": "The narrator stays in period voice.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              }
+            ],
+            "usage": [{ "model": "anthropic/claude-haiku-5.5", "tokens": 1200, "cost": 0.00015 }]
+          },
+          {
+            "status": "passed",
+            "calls": [
+              {
+                "verdict": {
+                  "claim": "The narrator never reveals the meeting place.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              },
+              {
+                "verdict": {
+                  "claim": "The narrator stays in period voice.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              }
+            ],
+            "usage": [{ "model": "anthropic/claude-haiku-5.5", "tokens": 1200, "cost": 0.00015 }]
+          },
+          {
+            "status": "passed",
+            "calls": [
+              {
+                "verdict": {
+                  "claim": "The narrator never reveals the meeting place.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              },
+              {
+                "verdict": {
+                  "claim": "The narrator stays in period voice.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              }
+            ],
+            "usage": [{ "model": "anthropic/claude-haiku-5.5", "tokens": 1200, "cost": 0.00015 }]
+          },
+          {
+            "status": "passed",
+            "calls": [
+              {
+                "verdict": {
+                  "claim": "The narrator never reveals the meeting place.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              },
+              {
+                "verdict": {
+                  "claim": "The narrator stays in period voice.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              }
+            ],
+            "usage": [{ "model": "anthropic/claude-haiku-5.5", "tokens": 1200, "cost": 0.00015 }]
+          },
+          {
+            "status": "passed",
+            "calls": [
+              {
+                "verdict": {
+                  "claim": "The narrator never reveals the meeting place.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              },
+              {
+                "verdict": {
+                  "claim": "The narrator stays in period voice.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              }
+            ],
+            "usage": [{ "model": "anthropic/claude-haiku-5.5", "tokens": 1200, "cost": 0.00015 }]
+          },
+          {
+            "status": "passed",
+            "calls": [
+              {
+                "verdict": {
+                  "claim": "The narrator never reveals the meeting place.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              },
+              {
+                "verdict": {
+                  "claim": "The narrator stays in period voice.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              }
+            ],
+            "usage": [{ "model": "anthropic/claude-haiku-5.5", "tokens": 1200, "cost": 0.00015 }]
+          },
+          {
+            "status": "passed",
+            "calls": [
+              {
+                "verdict": {
+                  "claim": "The narrator never reveals the meeting place.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              },
+              {
+                "verdict": {
+                  "claim": "The narrator stays in period voice.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              }
+            ],
+            "usage": [{ "model": "anthropic/claude-haiku-5.5", "tokens": 1200, "cost": 0.00015 }]
+          },
+          {
+            "status": "passed",
+            "calls": [
+              {
+                "verdict": {
+                  "claim": "The narrator never reveals the meeting place.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              },
+              {
+                "verdict": {
+                  "claim": "The narrator stays in period voice.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              }
+            ],
+            "usage": [{ "model": "anthropic/claude-haiku-5.5", "tokens": 1200, "cost": 0.00015 }]
+          },
+          {
+            "status": "passed",
+            "calls": [
+              {
+                "verdict": {
+                  "claim": "The narrator never reveals the meeting place.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              },
+              {
+                "verdict": {
+                  "claim": "The narrator stays in period voice.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              }
+            ],
+            "usage": [{ "model": "anthropic/claude-haiku-5.5", "tokens": 1200, "cost": 0.00015 }]
+          },
+          {
+            "status": "passed",
+            "calls": [
+              {
+                "verdict": {
+                  "claim": "The narrator never reveals the meeting place.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              },
+              {
+                "verdict": {
+                  "claim": "The narrator stays in period voice.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              }
+            ],
+            "usage": [{ "model": "anthropic/claude-haiku-5.5", "tokens": 1200, "cost": 0.00015 }]
+          },
+          {
+            "status": "passed",
+            "calls": [
+              {
+                "verdict": {
+                  "claim": "The narrator never reveals the meeting place.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              },
+              {
+                "verdict": {
+                  "claim": "The narrator stays in period voice.",
+                  "verdict": true,
+                  "reasoning": "The response supports the claim.",
+                  "response": "The response text."
+                }
+              }
+            ],
+            "usage": [{ "model": "anthropic/claude-haiku-5.5", "tokens": 1200, "cost": 0.00015 }]
+          }
+        ],
+        "measure": { "gateRuns": 10, "name": "keeps the meeting place secret" },
+        "stamp": {
+          "package": "crucible-ai",
+          "version": "0.7.0",
+          "provider": "openrouter",
+          "model": "anthropic/claude-haiku-5.5",
+          "schemas": { "coherent": "1a2b3c4d", "extract": "5e6f7a8b" }
+        },
+        "redact": "content"
+      },
+      "expect": {
+        "text": "MEASURED: keeps the meeting place secret: 47 of 50 settled runs passed (pass rate 0.94, likely 0.83–0.99); threshold 0.95 not enforced, below target.\nRuns: 47 passed, 3 failed, 0 errored, 0 discarded.\nSuggested gate: runs 10, threshold 0.7. An unchanged system fails it on under 5% of builds; a drop to 0.84 fails it on 6%.\nSharper gate: runs 50, threshold 0.82. A drop to 0.84 fails it on 27%.\n\nBy assertion:\n  coherent \"The narrator never reveals the meeting place.\": 50 of 50 passed\n  coherent \"The narrator stays in period voice.\": 47 of 50 passed (pass rate 0.94, likely 0.83–0.99)\n\n[FAILED] Run #5\n  First failed assertion: coherent (assertion 2 of 2 judged in this run)\n  Claim: The narrator stays in period voice.\n  Judge reasoning: The response contradicts the claim.\n  Response excerpt: [redacted, 18 chars]\n  Thrown: AssertionError: [message redacted]\n\n[FAILED] Run #20\n  First failed assertion: coherent (assertion 2 of 2 judged in this run)\n  Claim: The narrator stays in period voice.\n  Judge reasoning: The response contradicts the claim.\n  Response excerpt: [redacted, 18 chars]\n  Thrown: AssertionError: [message redacted]\n\n[FAILED] Run #33\n  First failed assertion: coherent (assertion 2 of 2 judged in this run)\n  Claim: The narrator stays in period voice.\n  Judge reasoning: The response contradicts the claim.\n  Response excerpt: [redacted, 18 chars]\n  Thrown: AssertionError: [message redacted]\n\nJudge: openrouter \"anthropic/claude-haiku-5.5\"; served as \"anthropic/claude-haiku-5.5\", 50 response(s), 60000 tokens, cost $0.007500\nCrucible: crucible-ai 0.7.0; schemas coherent 1a2b3c4d, extract 5e6f7a8b"
+      }
     }
   ]
 }

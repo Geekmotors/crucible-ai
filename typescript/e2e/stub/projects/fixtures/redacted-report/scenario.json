@@ -1,0 +1,9 @@
+{
+  "description": "Deliberately failing scenario under redact all at debug verbosity: the judge is asked about the reply, then the test fails on an assertion whose message quotes the reply. Nothing Jest prints may hold the reply, the fact or the judge's reasoning; the claim still prints.",
+  "name": "fails on a reply that must stay out of the log",
+  "response": "The traffic light at the corner of King Street turned red, and every car came to a stop.",
+  "claim": "The reply says the traffic light turned green.",
+  "fact": "King Street has one traffic light.",
+  "reasoning": "The reply says the light turned red.",
+  "insisted": "a reply nobody gave"
+}

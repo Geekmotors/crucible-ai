@@ -3,6 +3,7 @@ import type { ProviderUsage } from '../providers/types.js';
 import { CrucibleError } from './errors.js';
 import type { ExtractedValue, ExtractMode, ExtractType } from './extract-type.js';
 import { FactList } from './fact-list.util.js';
+import type { RedactLevel } from './redact-level.js';
 import { RunHandle } from './run-handle.js';
 import { TimeBudget } from './time-budget.util.js';
 
@@ -46,6 +47,7 @@ type RunStore = {
   readonly run?: number;
   readonly inferenceTimeout: number;
   readonly strict: boolean;
+  readonly redact: RedactLevel;
   seq: number;
 };
 
@@ -59,6 +61,7 @@ class RunScope {
     run?: number,
     inferenceTimeout: number = TimeBudget.INFERENCE_MS,
     strict: boolean = false,
+    redact: RedactLevel = 'none',
   ): T {
     return this.storage.run(
       {
@@ -67,6 +70,7 @@ class RunScope {
         run,
         inferenceTimeout,
         strict,
+        redact,
         seq: 0,
       },
       body,
@@ -95,6 +99,10 @@ class RunScope {
 
   strict(): boolean {
     return this.store().strict;
+  }
+
+  redact(): RedactLevel {
+    return this.storage.getStore()?.redact ?? 'none';
   }
 
   appendState(entries: unknown): void {

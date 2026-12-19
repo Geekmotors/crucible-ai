@@ -1,5 +1,6 @@
 import type { JudgeStamp, JudgeStampSupplier } from './judge-stamp.js';
 import { MeasuredReport } from './measured-report.util.js';
+import { Redactor } from './redactor.util.js';
 import { Measurer } from './measurer.util.js';
 import { StampFormatter } from './stamp-formatter.util.js';
 import { TextFormat } from './text-format.util.js';
@@ -70,6 +71,7 @@ class Reporter {
   private readonly stampText = new StampFormatter();
   private readonly measured = new MeasuredReport();
   private readonly measurer = new Measurer();
+  private readonly redactor = new Redactor();
 
   constructor(
     private readonly settings: ReportSettingsSupplier = Reporter.defaultSettings,
@@ -84,7 +86,14 @@ class Reporter {
     return this.compose(this.verdictHeadline(summary), summary);
   }
 
-  renderMeasured({ results, options, measurement, gateRuns, name }: MeasuredSummary): string {
+  renderMeasured({
+    results: recorded,
+    options,
+    measurement,
+    gateRuns,
+    name,
+  }: MeasuredSummary): string {
+    const results = this.redactor.results(recorded, options.redact ?? 'none');
     const headline = this.measured.headline({
       measurement,
       threshold: options.threshold,
@@ -119,7 +128,12 @@ class Reporter {
     return this.compose(this.expiryHeadline(summary), summary);
   }
 
-  private compose(headline: string, { results, options }: AbortSummary, fatal?: unknown): string {
+  private compose(
+    headline: string,
+    { results: recorded, options }: AbortSummary,
+    fatal?: unknown,
+  ): string {
+    const results = this.redactor.results(recorded, options.redact ?? 'none');
     const top = this.isSmoke(options.runs) ? headline : `${headline}\n${this.countsLine(results)}`;
     return [top, ...this.runSections(results, fatal), ...this.stampSection(results)].join('\n\n');
   }
