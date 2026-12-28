@@ -5,6 +5,7 @@ enum ReportLine {
   JudgeReasoning = 'Judge reasoning:',
   Facts = 'Facts:',
   JudgeStamp = 'Judge: openai-compatible "stub-judge"; served as "stub-judge-2026-11-19", ',
+  NamedConfigJudgeStamp = 'Judge: openai-compatible "stub-judge-named"; served as ',
   CrucibleStamp = 'Crucible: crucible-ai ',
 }
 

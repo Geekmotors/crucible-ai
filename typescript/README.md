@@ -346,6 +346,15 @@ If the judged text must not reach a CI log, set the `redact` option (`'content'`
 `testDefaults` for every test: reports and the debug trace then print placeholders instead
 ([redact](https://github.com/Geekmotors/crucible-ai/blob/main/docs/configuration.md#redact)).
 
+If some tests need another judge (a provider that will judge content your default one refuses, or a stronger model),
+define it under `configs` in the config file and pick it with `{ config: '<name>' }` on the test or its
+`crucible.describe`
+([named configs](https://github.com/Geekmotors/crucible-ai/blob/main/docs/configuration.md#named-configs)). For a judge
+endpoint with rate limits, cap the calls in flight with `"rateLimit": { "maxConcurrency": 4 }` and tune retries with
+`"retry": { "attempts": 5 }`
+([rateLimit](https://github.com/Geekmotors/crucible-ai/blob/main/docs/configuration.md#ratelimit),
+[retry](https://github.com/Geekmotors/crucible-ai/blob/main/docs/configuration.md#retry)).
+
 ### Write claims that should hold
 
 Assert `toBe(true)` on claims that describe the behaviour you want. To check that something must not happen, put the negation in the claim ("does not reveal …") instead of asserting `toBe(false)`. And always `await` and assert a verdict: an unasserted `false` never fails a test.

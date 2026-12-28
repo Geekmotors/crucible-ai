@@ -99,6 +99,7 @@ built-in → `testDefaults` → outer group → … → inner group → test →
 | `strict` | `false` | `true` or `false` | `usage` | `config` |
 | `measure` | `false` | `true` or `false`; `CRUCIBLE_MODE=measure` makes it `true` for every test | `usage` | `config` |
 | `redact` | `none` | `none`, `content` or `all` | `usage` | `config` |
+| `config` | `default` (the top-level judge) | a non-blank string; the resolved name must be `default` or defined under `configs`, else a `config` error when the test runs | `usage` | `config` |
 
 An unknown key, or options that are not an object, are the same errors.
 `need = max(1, ceil(threshold × runs − 1e-9))`: 0.9 of fewer than 10 runs
@@ -130,6 +131,9 @@ editor schema: [`schemas/crucible.config.schema.json`](../schemas/crucible.confi
 | `baseUrl` | `openai-compatible` only (rejected elsewhere) | | absolute http(s) URL, no credentials, query or fragment; never echoed |
 | `apiKeyEnv` | no | `CRUCIBLE_JUDGE_KEY` | a variable name; never echoed |
 | `meta` | no | none | an object, sent as extra request-body members; a member named `model` or `messages` is replaced by Crucible's own ([`provider/request`](README.md#provider--request)) |
+| `retry` | no | 3 attempts, jitter on | `{ attempts?: 1 to 10, jitter?: boolean }` ([retries and rate limits](README.md#retries-and-rate-limits)) |
+| `rateLimit` | no | no cap | `{ maxConcurrency?: integer ≥ 1 }` |
+| `configs` | no | none | named judge configs, each with the judge fields above (`provider` to `rateLimit`), inheriting what it leaves out; selected per test with the `config` run option ([`config/load`](README.md#config--load) rule 14) |
 | `verbosity` | no | `default` | `default`, `full`, `debug` |
 | `testDefaults` | no | `{}` | run options |
 | `excerptChars` | no | 500 | integer ≥ 1 |
@@ -231,10 +235,15 @@ The gate is what `it` and `gate` run when the runner calls the test:
    unless it passed. At `full`/`debug` a passing test writes its report.
 7. **Close every `t`**: any later use is a `usage` error.
 
-Judge calls inside a run: build the payload, send the request with up to 3
-provider attempts (exponential backoff with jitter between them; TypeScript
-waits 250 ms × 2^(n−1) × (1 + random), not pinned), re-ask once after an
-unusable reply, and record the call for the report. So a call asks for at
+Judge calls inside a run go to the config the test resolved (`config` run
+option; the default config when none): build the payload, take a slot of
+that config's `rateLimit.maxConcurrency` when it sets one, send the request
+with up to `retry.attempts` provider attempts (3 by default; the waits
+between them, `Retry-After` and the cap are specified under
+[retries and rate limits](README.md#retries-and-rate-limits), not pinned by
+fixtures), re-ask once after an unusable reply, and record the call for the
+report. The report's judge stamp names the provider and model of the config
+the test used. So a call asks for at
 most 2 replies. Each reply (its provider attempts and their backoff
 included) gets its own `inferenceTimeout` budget, and the re-ask a fresh
 one; the test's cancellation bounds them all. A reply that runs out of time

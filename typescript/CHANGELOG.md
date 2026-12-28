@@ -4,6 +4,41 @@ All notable changes to `crucible-ai` are listed here. The project follows
 [Semantic Versioning](https://semver.org); before 1.0, a minor version may
 contain breaking changes, and they are marked **Breaking** below.
 
+## Unreleased
+
+### Added
+
+- Named configs: `configs` in the config file defines more judges beside
+  the top-level one, and the new `config` run option (on `crucible.it`,
+  `crucible.describe`, `crucible.gate` and in `testDefaults`) picks one per
+  test or group, so a suite can send some tests to another provider, key or
+  model, for example content a strict provider refuses to judge.
+  `'default'` is the top-level judge. A named config sets only what differs
+  and inherits the rest; one that sets its own `provider` never takes the
+  top-level `baseUrl` or `apiKeyEnv`. The judge stamp and the debug trace
+  name the judge that was used. A name the file does not define is a
+  `config` error when the test runs. See
+  [named configs](https://github.com/Geekmotors/crucible-ai/blob/main/docs/configuration.md#named-configs).
+- `retry` config field (top level and per named config):
+  `{ "attempts": 1–10, "jitter": true | false }` sets how many attempts a
+  judge request gets on a retryable failure (HTTP 408, 429, 5xx, network)
+  and whether the waits are jittered. Defaults keep the previous behaviour
+  (3 attempts, jitter on). See
+  [retry](https://github.com/Geekmotors/crucible-ai/blob/main/docs/configuration.md#retry).
+- `rateLimit` config field (top level and per named config):
+  `{ "maxConcurrency": n }` caps the judge calls in flight per test worker
+  process, for endpoints with rate limits. Time spent waiting for a slot
+  does not count against `inferenceTimeout`. Default: no cap. See
+  [rateLimit](https://github.com/Geekmotors/crucible-ai/blob/main/docs/configuration.md#ratelimit).
+
+### Changed
+
+- A `Retry-After` header (whole seconds) on a failed judge response is now
+  honoured as the wait before the next attempt, instead of Crucible's own
+  backoff.
+- A wait between attempts is never longer than 30 s, and ends at once when
+  the judge call is cancelled or its inference timeout passes.
+
 ## 0.8.0
 
 ### Added

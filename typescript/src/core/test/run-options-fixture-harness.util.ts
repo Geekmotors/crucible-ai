@@ -17,6 +17,7 @@ type ResolveLayers = {
   test?: RunOptions;
   call?: { strict?: boolean };
   invocation?: Invocation;
+  configs?: string[];
 };
 
 type ValidationSource = 'test' | 'group' | 'config';
@@ -74,7 +75,7 @@ class RunOptionsFixtureHarness {
   ): ResolvedRunOptions {
     const [outer, ...inner] = groups;
     if (outer === undefined) {
-      return harness.resolve(layers.test, layers.testDefaults, layers.invocation);
+      return harness.resolve(layers.test, layers.testDefaults, layers.invocation, layers.configs);
     }
     let resolved: ResolvedRunOptions | undefined;
     harness.within(outer, () => {

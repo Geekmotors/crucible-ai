@@ -3,6 +3,7 @@ import { CrucibleError } from '../core/errors.js';
 import { Capture } from '../core/test/capture.util.js';
 import { ChatAdapterHarness } from './test/chat-adapter-harness.util.js';
 import { FakeFetchBoundary } from './test/fetch-boundary.fake.js';
+import { RetryAfter } from './test/retry-after.enum.js';
 import { TestModel } from './test/test-model.enum.js';
 import { UsageFigure } from './test/usage-figure.enum.js';
 
@@ -26,6 +27,27 @@ describe('ChatCompletionsAdapter invalid usage', () => {
     );
     expect(error).toBeInstanceOf(CrucibleError);
     expect((error as CrucibleError).kind).toBe('usage');
+  });
+});
+
+describe('ChatCompletionsAdapter Retry-After', () => {
+  it('reports the wait a rate-limited response asks for, in milliseconds', async () => {
+    await expect(ChatAdapterHarness.askedWait(RetryAfter.Seconds)).resolves.toBe(
+      RetryAfter.Milliseconds,
+    );
+  });
+
+  it('reports no wait when the response carries no Retry-After', async () => {
+    await expect(ChatAdapterHarness.askedWait(undefined)).resolves.toBeUndefined();
+  });
+
+  it('reports no wait for a Retry-After that is not a number of seconds', async () => {
+    await expect(ChatAdapterHarness.askedWait(RetryAfter.HttpDate)).resolves.toBeUndefined();
+  });
+
+  it('reports no wait for an error that is not an HTTP response', () => {
+    const adapter = ChatAdapterHarness.adapter(FakeFetchBoundary.respondingWith(200, {}));
+    expect(adapter.retryAfterMs(new TypeError('fetch failed'))).toBeUndefined();
   });
 });
 

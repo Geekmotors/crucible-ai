@@ -28,8 +28,9 @@ class GroupSettingsHarness {
     own: RunOptions = {},
     defaults: RunOptions = {},
     invocation: Invocation = {},
+    configs: string[] = [],
   ): ResolvedRunOptions {
-    return this.resolver.resolve(this.groups.inherit(own), defaults, invocation);
+    return this.resolver.resolve(this.groups.inherit(own), defaults, invocation, configs);
   }
 
   static errorFrom(fn: () => unknown): CrucibleError {

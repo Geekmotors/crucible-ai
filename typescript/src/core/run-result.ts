@@ -24,7 +24,7 @@ type RunTally = {
 type VerdictSummary = {
   readonly results: readonly RunResult[];
   readonly tally: RunTally;
-  readonly options: RunGate & { readonly redact?: RedactLevel };
+  readonly options: RunGate & { readonly redact?: RedactLevel; readonly config?: string };
 };
 
 type AbortSummary = Omit<VerdictSummary, 'tally'>;

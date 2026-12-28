@@ -199,6 +199,18 @@
         "run-options-resolve-redact-test-over-group",
         "run-options-validate-test-redact-unknown"
       ]
+    },
+    {
+      "name": "config",
+      "docs": "docs/configuration.md#named-configs",
+      "default": "default",
+      "valid": "default, or a name defined under configs in the config file; a string not empty after trim, compared exactly",
+      "fixtures": [
+        "run-options-resolve-config-from-test",
+        "run-options-resolve-config-test-over-group",
+        "run-options-resolve-config-unknown",
+        "run-options-validate-test-config-empty"
+      ]
     }
   ],
   "callOptions": [
@@ -347,6 +359,42 @@
         "config-load-excerpt-chars",
         "config-load-excerpt-chars-zero",
         "report-render-response-truncated"
+      ]
+    },
+    {
+      "name": "retry",
+      "docs": "docs/configuration.md#retry",
+      "required": false,
+      "default": "attempts 3, jitter true",
+      "valid": "an object with optional attempts (an integer from 1 to 10) and jitter (true or false)",
+      "fixtures": [
+        "config-load-retry",
+        "config-load-retry-attempts-eleven",
+        "config-load-configs-entry-retry-merges-per-field"
+      ]
+    },
+    {
+      "name": "rateLimit",
+      "docs": "docs/configuration.md#ratelimit",
+      "required": false,
+      "default": "no cap",
+      "valid": "an object with optional maxConcurrency (an integer of at least 1)",
+      "fixtures": [
+        "config-load-rate-limit",
+        "config-load-rate-limit-zero",
+        "config-load-configs-entry-own-rate-limit"
+      ]
+    },
+    {
+      "name": "configs",
+      "docs": "docs/configuration.md#named-configs",
+      "required": false,
+      "valid": "an object of named judge configs, each with its own provider, model and optional baseUrl, apiKeyEnv and meta; the name default is reserved",
+      "fixtures": [
+        "config-load-configs-one",
+        "config-load-configs-name-default",
+        "config-load-configs-entry-unknown-field",
+        "run-options-resolve-config-from-test"
       ]
     }
   ],

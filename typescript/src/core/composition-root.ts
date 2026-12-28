@@ -68,10 +68,10 @@ class CompositionRoot {
     return this.schemaSource;
   }
 
-  private judgeStamp(): JudgeStamp {
+  private judgeStamp(configName?: string): JudgeStamp {
     this.packageManifest ??= new PackageManifest();
     const { name, version } = this.packageManifest.identity();
-    const { provider, model } = config.get();
+    const { provider, model } = config.judge(configName);
     return this.stampAssembler.assemble({
       package: name,
       version,
@@ -104,13 +104,14 @@ class CompositionRoot {
     this.testGate ??= new Gate(
       new Runner(
         runScope,
-        new Reporter(CompositionRoot.reportSettings, () => this.judgeStamp()),
+        new Reporter(CompositionRoot.reportSettings, (configName) => this.judgeStamp(configName)),
         CompositionRoot.testDefaults,
         this.trace,
         undefined,
         () => this.transport.seal(),
         CompositionRoot.invocation,
         () => this.spec.currentTestName?.(),
+        CompositionRoot.configNames,
       ),
       this.assertions(),
       new GroupSettings(this.spec.groupPath),
@@ -148,9 +149,13 @@ class CompositionRoot {
     return { excerptChars, verbosity: effectiveVerbosity };
   }
 
+  private static configNames(): readonly string[] {
+    return config.configNames();
+  }
+
   private static completionTarget(): CompletionTarget {
-    const { provider, model, meta } = config.get();
-    return { adapter: provider, model, meta };
+    const { provider, model, meta, retry, limiter } = config.judge(runScope.config());
+    return { adapter: provider, model, meta, retry, limiter };
   }
 }
 

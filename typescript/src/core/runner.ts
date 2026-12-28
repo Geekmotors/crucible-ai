@@ -34,6 +34,7 @@ type Batch =
 type TestDefaultsSupplier = () => RunOptions;
 type InvocationSupplier = () => Invocation;
 type TestNameSupplier = () => string | undefined;
+type ConfigNamesSupplier = () => readonly string[];
 type DeadlineTimer = (ms: number, onExpire: () => void) => () => void;
 
 class Runner {
@@ -49,6 +50,10 @@ class Runner {
 
   private static gating(): Invocation {
     return {};
+  }
+
+  private static noConfigs(): readonly string[] {
+    return [];
   }
 
   private static unnamed(): string | undefined {
@@ -71,6 +76,7 @@ class Runner {
     private readonly onStart: () => void = Runner.ignoreStart,
     private readonly invocation: InvocationSupplier = Runner.gating,
     private readonly testName: TestNameSupplier = Runner.unnamed,
+    private readonly configNames: ConfigNamesSupplier = Runner.noConfigs,
   ) {}
 
   ceilingFor(declared: RunOptions): number {
@@ -93,7 +99,12 @@ class Runner {
 
   async execute(body: RunBody, opts: RunOptions = {}): Promise<void> {
     this.onStart();
-    const resolved = this.resolver.resolve(opts, this.testDefaults(), this.invocation());
+    const resolved = this.resolver.resolve(
+      opts,
+      this.testDefaults(),
+      this.invocation(),
+      this.configNames(),
+    );
     const options = { ...resolved, runs: resolved.measureRuns ?? resolved.runs };
     const deadlineMs = options.testTimeout;
     this.trace.testStarted(options, deadlineMs);
@@ -263,6 +274,7 @@ class Runner {
       options.inferenceTimeout,
       options.strict,
       options.redact,
+      options.config,
     );
   }
 
@@ -309,4 +321,11 @@ class Runner {
 }
 
 export { Runner };
-export type { DeadlineTimer, InvocationSupplier, RunBody, TestDefaultsSupplier, TestNameSupplier };
+export type {
+  ConfigNamesSupplier,
+  DeadlineTimer,
+  InvocationSupplier,
+  RunBody,
+  TestDefaultsSupplier,
+  TestNameSupplier,
+};

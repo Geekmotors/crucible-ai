@@ -20,6 +20,7 @@ import { TestModel } from './test-model.enum.js';
 
 type RequestInput = {
   config: Record<string, unknown>;
+  use?: string;
   env?: Record<string, string>;
   system: string;
   prompt: string;
@@ -33,14 +34,14 @@ class ProviderFixtureHarness {
   private static CONTRACT = 'echoed request';
 
   static request(input: unknown, concealed: string[]): Promise<ObservedOutcome> {
-    const { config, env = {}, system, prompt } = input as RequestInput;
+    const { config, use, env = {}, system, prompt } = input as RequestInput;
     const scope = new RunScope();
     return FixtureOutcome.settled(() => {
       const loaded = ConfigFixtureHarness.store(
         { [ConfigFileName.Json]: JSON.stringify(config) },
         env,
         new RequestEchoFetch().fetchLike,
-      ).get();
+      ).judge(use);
       const trace = new TraceReporter();
       const exchange = new JudgeExchange(
         new RetryingCompleter(trace, new SleepRecorder().sleep),

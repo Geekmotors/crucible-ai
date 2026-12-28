@@ -633,13 +633,20 @@
         "testTimeout": {},
         "strict": {},
         "measure": {},
-        "redact": {}
+        "redact": {},
+        "config": {}
       }
     },
     "runOptionsResolveInput": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "configs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "testDefaults": {
           "$ref": "#/definitions/runOptionsLayer"
         },
@@ -1503,6 +1510,9 @@
       "properties": {
         "config": {
           "type": "object"
+        },
+        "use": {
+          "type": "string"
         },
         "env": {
           "$ref": "#/definitions/environment"

@@ -1,3 +1,4 @@
+import { DEFAULT_CONFIG_NAME } from './config-name.js';
 import { CrucibleError } from './errors.js';
 import type { RedactLevel } from './redact-level.js';
 import { RunOptionsValidator } from './run-options-validator.util.js';
@@ -25,8 +26,10 @@ class RunOptionsResolver {
     opts: RunOptions,
     defaults: RunOptions = {},
     invocation: Invocation = {},
+    configs: readonly string[] = [],
   ): ResolvedRunOptions {
     this.validate(opts);
+    const config = this.definedConfig(opts.config ?? defaults.config, configs);
     const runs = opts.runs ?? defaults.runs ?? RunOptionsResolver.DEFAULT_RUNS;
     const declaredTimeout = opts.testTimeout ?? defaults.testTimeout;
     const gating = {
@@ -37,6 +40,7 @@ class RunOptionsResolver {
       testTimeout: declaredTimeout ?? TimeBudget.testTimeoutFor(runs),
       strict: opts.strict ?? defaults.strict ?? RunOptionsResolver.DEFAULT_STRICT,
       redact: opts.redact ?? defaults.redact ?? RunOptionsResolver.DEFAULT_REDACT,
+      ...(config === undefined ? {} : { config }),
     };
     const measure =
       invocation.mode === 'measure' ||
@@ -52,6 +56,18 @@ class RunOptionsResolver {
       measure,
       measureRuns,
     };
+  }
+
+  private definedConfig(name: string | undefined, configs: readonly string[]): string | undefined {
+    if (name === undefined || name === DEFAULT_CONFIG_NAME || configs.includes(name)) {
+      return name;
+    }
+    throw new CrucibleError(
+      'config',
+      `Unknown config "${name}" in ${RunOptionsResolver.SUBJECT}. ` +
+        `Defined configs: ${[DEFAULT_CONFIG_NAME, ...configs].join(', ')}. ` +
+        `Add "${name}" under "configs" in the Crucible config file, or name a defined one.`,
+    );
   }
 }
 

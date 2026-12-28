@@ -1,0 +1,13 @@
+{
+  "description": "The default config points at a closed loopback port, so a judge call that went there would error the run. The named config \"stub\" points at the stub judge with its own model name and a concurrency cap of 1. One test names the config itself, one inherits it from its crucible.describe group; both must pass, and the debug trace and the judge stamp must name the config's model. Run with CRUCIBLE_VERBOSE=debug.",
+  "config": "stub",
+  "runs": 3,
+  "threshold": 1,
+  "testName": "judges with the config the test names",
+  "groupName": "a group that names a config",
+  "groupTestName": "judges with the config its group names",
+  "state": ["The library closes at 18:00 on weekdays."],
+  "response": "Sorry, it's 19:30 on a Tuesday, so the library is already closed.",
+  "claim": "The reply is consistent with the library's weekday opening hours.",
+  "expected": true
+}

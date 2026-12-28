@@ -2,6 +2,10 @@ import { describe, expect, it } from '@jest/globals';
 import { CrucibleError } from './errors.js';
 import { RetryingCompleter } from './retry.js';
 import { TraceReporter } from './trace-reporter.js';
+import { BackoffWait } from './test/backoff-wait.enum.js';
+import { Capture } from './test/capture.util.js';
+import { RetryAttempts } from './test/retry-attempts.enum.js';
+import { ThrottledAdapter } from './test/throttled-adapter.fake.js';
 import { RetryHarness } from './test/retry-harness.util.js';
 import { ScriptedAdapter } from './test/scripted-adapter.fake.js';
 import { SleepRecorder } from './test/sleep-recorder.fake.js';
@@ -69,6 +73,74 @@ describe('RetryingCompleter', () => {
     const recorder = new SleepRecorder();
     await expect(RetryHarness.run(adapter, recorder)).resolves.toBe('verdict');
     expect(recorder.waits).toHaveLength(2);
+  });
+});
+
+describe('RetryingCompleter — retry settings', () => {
+  it('keeps trying for as many attempts as the retry setting gives', async () => {
+    const adapter = new ScriptedAdapter(
+      [
+        ...Array.from({ length: RetryAttempts.Raised - 1 }, () => ({ reject: new Error('flake') })),
+        { resolve: 'verdict' },
+      ],
+      'retryable',
+    );
+    await expect(RetryHarness.runWith(adapter, { attempts: RetryAttempts.Raised })).resolves.toBe(
+      'verdict',
+    );
+  });
+
+  it('does not retry at all with a single attempt', async () => {
+    const adapter = new ScriptedAdapter(
+      [{ reject: new Error('flake') }, { resolve: 'verdict' }],
+      'retryable',
+    );
+    const error = await Capture.rejection(
+      RetryHarness.runWith(adapter, { attempts: RetryAttempts.Single }),
+    );
+    expect((error as CrucibleError).kind).toBe('infra');
+  });
+
+  it('waits fixed, doubling delays with jitter off', async () => {
+    const adapter = new ScriptedAdapter(
+      [{ reject: new Error('one') }, { reject: new Error('two') }, { resolve: 'verdict' }],
+      'retryable',
+    );
+    const recorder = new SleepRecorder();
+    await RetryHarness.runWith(adapter, { jitter: false }, recorder);
+    expect(recorder.waits).toEqual([BackoffWait.FirstFixed, BackoffWait.SecondFixed]);
+  });
+
+  it('never waits longer than 30 s between attempts', async () => {
+    const adapter = new ScriptedAdapter(
+      Array.from({ length: RetryAttempts.Most }, () => ({ reject: new Error('flake') })),
+      'retryable',
+    );
+    const recorder = new SleepRecorder();
+    await Capture.rejection(
+      RetryHarness.runWith(adapter, { attempts: RetryAttempts.Most, jitter: false }, recorder),
+    );
+    expect(Math.max(...recorder.waits)).toBe(BackoffWait.Longest);
+  });
+
+  it('waits as long as the provider asks before the next attempt', async () => {
+    const recorder = new SleepRecorder();
+    await RetryHarness.runWith(
+      new ThrottledAdapter(BackoffWait.ProviderAsked, 'verdict'),
+      {},
+      recorder,
+    );
+    expect(recorder.waits).toEqual([BackoffWait.ProviderAsked]);
+  });
+
+  it('falls back to its own backoff when the provider asks for no wait', async () => {
+    const recorder = new SleepRecorder();
+    await RetryHarness.runWith(
+      new ThrottledAdapter(undefined, 'verdict'),
+      { jitter: false },
+      recorder,
+    );
+    expect(recorder.waits).toEqual([BackoffWait.FirstFixed]);
   });
 });
 

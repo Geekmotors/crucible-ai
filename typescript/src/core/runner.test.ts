@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 import { CrucibleError } from './errors.js';
 import type { RunOptions } from './run-options.js';
+import { ConfigName } from './test/config-name.enum.js';
 import { BlockingAdapter } from './test/blocking-adapter.fake.js';
 import { ManualTimer } from './test/manual-timer.fake.js';
 import { ProjectDefaults } from './test/project-defaults.util.js';
@@ -24,6 +25,30 @@ import { MeasuredTestName } from './test/measured-test-name.enum.js';
 import { RegistryHarness } from '../providers/test/registry-harness.util.js';
 import { TransportHarness } from '../providers/test/transport-harness.util.js';
 import { TransportReply } from '../providers/test/transport-reply.enum.js';
+
+describe('Runner — named configs', () => {
+  it('runs every run of a test under the config the test names', async () => {
+    await expect(
+      RunnerHarness.configsSeen([ConfigName.Csam], {
+        runs: RunCount.Smaller,
+        config: ConfigName.Csam,
+      }),
+    ).resolves.toEqual(Array.from({ length: RunCount.Smaller }, () => ConfigName.Csam));
+  });
+
+  it('runs a test that names no config under no config name', async () => {
+    await expect(
+      RunnerHarness.configsSeen([ConfigName.Csam], { runs: RunCount.Single }),
+    ).resolves.toEqual([undefined]);
+  });
+
+  it('fails a test that names a config the project does not define as a config error', async () => {
+    const error = await RunnerHarness.configRejection([ConfigName.Csam], {
+      config: ConfigName.Undefined,
+    });
+    expect((error as CrucibleError).kind).toBe('config');
+  });
+});
 
 describe('Runner', () => {
   it('resolves when the run passes', async () => {

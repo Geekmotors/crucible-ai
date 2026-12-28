@@ -23,6 +23,7 @@ type ProviderAdapter = {
   readonly envVar?: string;
   complete(request: CompletionRequest, signal: AbortSignal): Promise<Completion>;
   classifyFailure(error: unknown): FailureClass;
+  retryAfterMs?(error: unknown): number | undefined;
 };
 
 type ProviderSettings = {

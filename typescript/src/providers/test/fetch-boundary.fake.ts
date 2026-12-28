@@ -4,6 +4,7 @@ class FakeFetchBoundary {
   private static NOT_FOUND = 404;
   private static UNAUTHORIZED = 401;
   private static OK = 200;
+  private static TOO_MANY_REQUESTS = 429;
 
   constructor(
     private respond: (url: string, init: ProviderHttpRequestInit) => Promise<ProviderHttpResponse>,
@@ -44,6 +45,20 @@ class FakeFetchBoundary {
       }
       return FakeFetchBoundary.reply(FakeFetchBoundary.OK, FakeFetchBoundary.successEnvelope(text));
     });
+  }
+
+  static rateLimited(retryAfter: string | undefined): FakeFetchBoundary {
+    return new FakeFetchBoundary(() =>
+      Promise.resolve({
+        ok: false,
+        status: FakeFetchBoundary.TOO_MANY_REQUESTS,
+        headers: {
+          get: (name: string) =>
+            name.toLowerCase() === 'retry-after' ? (retryAfter ?? null) : null,
+        },
+        json: () => Promise.resolve({}),
+      }),
+    );
   }
 
   static successEnvelope(text: string): unknown {

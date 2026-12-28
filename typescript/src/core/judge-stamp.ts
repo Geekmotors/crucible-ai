@@ -9,6 +9,6 @@ type JudgeStamp = {
   };
 };
 
-type JudgeStampSupplier = () => JudgeStamp | undefined;
+type JudgeStampSupplier = (config?: string) => JudgeStamp | undefined;
 
 export type { JudgeStamp, JudgeStampSupplier };

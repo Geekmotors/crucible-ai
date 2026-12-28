@@ -44,6 +44,7 @@ class PublicSurface {
     strict: true,
     measure: true,
     redact: true,
+    config: true,
   };
 
   static coherentOptions: Record<keyof CoherentOptions, true> = { facts: true };

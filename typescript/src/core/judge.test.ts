@@ -318,6 +318,10 @@ describe('Judge — inference timeout', () => {
     expect((error as CrucibleError).retryable).toBe(true);
   });
 
+  it('gives a judge call that queued behind the concurrency cap its whole inference timeout', async () => {
+    await expect(JudgeHarness.queuedVerdicts()).resolves.toEqual([true, true]);
+  });
+
   it('aborts a judge call at a shorter inference timeout as retryable infra', async () => {
     const error = await JudgeHarness.blockedFailure(CustomTimeout.Short, CustomTimeout.Short);
     expect((error as CrucibleError).kind).toBe('infra');

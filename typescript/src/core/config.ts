@@ -1,9 +1,12 @@
+import { ConcurrencyLimiter } from './concurrency-limiter.js';
+import { DEFAULT_CONFIG_NAME } from './config-name.js';
 import { CrucibleError } from './errors.js';
 import type { CrucibleErrorKind } from './errors.js';
 import { CONFIG_FILE_NAMES } from './config-boundary.js';
 import type { ConfigBoundary, ConfigFileRead } from './config-boundary.js';
 import { FileSystemConfigBoundary } from './file-system-config-boundary.js';
 import { JsoncReader } from './jsonc-reader.util.js';
+import type { RateLimitSettings, RetrySettings } from './judge-limits.js';
 import { DEFAULT_REPORT_SETTINGS } from './report-settings.js';
 import { RunOptionsValidator } from './run-options-validator.util.js';
 import type { Invocation, RunOptions } from './run-options.js';
@@ -13,6 +16,19 @@ import { DEFAULT_JUDGE_KEY_ENV } from '../providers/judge-key.js';
 import { providerRegistry, ProviderRegistry } from '../providers/registry.js';
 import type { ProviderAdapter, ProviderSettings } from '../providers/types.js';
 
+const JUDGE_FIELDS = [
+  'provider',
+  'model',
+  'meta',
+  'baseUrl',
+  'apiKeyEnv',
+  'retry',
+  'rateLimit',
+] as const;
+const ENDPOINT_FIELDS = ['baseUrl', 'apiKeyEnv'] as const;
+const MERGED_FIELDS = ['retry', 'rateLimit'] as const;
+const RETRY_FIELDS = ['attempts', 'jitter'] as const;
+const RATE_LIMIT_FIELDS = ['maxConcurrency'] as const;
 const KNOWN_FIELDS = [
   'provider',
   'model',
@@ -22,16 +38,26 @@ const KNOWN_FIELDS = [
   'excerptChars',
   'baseUrl',
   'apiKeyEnv',
+  'retry',
+  'rateLimit',
+  'configs',
 ] as const;
 const IGNORED_FIELDS = ['$schema'] as const;
 const KEY_LIKE_FIELDS = ['apikey', 'api_key', 'key', 'token', 'secret', 'authorization'] as const;
 const WEB_PROTOCOLS = ['http:', 'https:'] as const;
 const ENV_VAR_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
-type CrucibleConfig = {
+type JudgeConfig = {
   readonly provider: ProviderAdapter;
   readonly model: string;
   readonly meta?: Readonly<Record<string, unknown>>;
+  readonly retry?: RetrySettings;
+  readonly rateLimit?: RateLimitSettings;
+  readonly limiter: ConcurrencyLimiter;
+};
+
+type CrucibleConfig = JudgeConfig & {
+  readonly configs?: ReadonlyMap<string, JudgeConfig>;
   readonly effectiveVerbosity: Verbosity;
   readonly testDefaults: RunOptions;
   readonly excerptChars: number;
@@ -45,6 +71,7 @@ class ConfigStore {
   private static readonly MEASURE_MODE = 'measure';
   private static readonly MEASURE_RUNS = /^[1-9][0-9]{0,3}$/;
   private static readonly MAX_MEASURE_RUNS = 1000;
+  private static readonly MAX_ATTEMPTS = 10;
 
   private cached?: CrucibleConfig;
   private fileName: string = CONFIG_FILE_NAMES[0];
@@ -61,22 +88,177 @@ class ConfigStore {
     return this.cached;
   }
 
+  judge(name?: string): JudgeConfig {
+    const loaded = this.get();
+    if (name === undefined || name === DEFAULT_CONFIG_NAME) {
+      return loaded;
+    }
+    const named = loaded.configs?.get(name);
+    if (named === undefined) {
+      throw this.failure(
+        `Unknown config "${name}": ${this.location()} defines ` +
+          `${[DEFAULT_CONFIG_NAME, ...this.configNames()].join(', ')}.`,
+      );
+    }
+    return named;
+  }
+
+  configNames(): readonly string[] {
+    return [...(this.get().configs?.keys() ?? [])];
+  }
+
   private load(): CrucibleConfig {
     const root = this.parseRoot(this.readRaw());
-    this.rejectKeyLikeFields(root);
-    this.rejectUnknownFields(root);
+    const where = this.location();
+    this.rejectKeyLikeFields(root, where);
+    this.rejectUnknownFields(root, [...KNOWN_FIELDS, ...IGNORED_FIELDS], where);
     return Object.freeze({
-      provider: this.registry.create(
-        this.requireName(root.provider, 'provider'),
-        this.requireProviderSettings(root),
-      ),
-      model: this.requireName(root.model, 'model'),
-      meta: this.requireMetaShape(root.meta),
+      ...this.requireJudge(root, where),
+      configs: this.requireConfigs(root.configs, root),
       effectiveVerbosity: this.resolveEffectiveVerbosity(root.verbosity),
       testDefaults: this.requireTestDefaults(root.testDefaults),
       excerptChars: this.requireExcerptChars(root.excerptChars),
       invocation: this.readInvocation(),
     });
+  }
+
+  private requireJudge(source: Record<string, unknown>, where: string): JudgeConfig {
+    return {
+      provider: this.registry.create(
+        this.requireName(source.provider, 'provider', where),
+        this.requireProviderSettings(source, where),
+      ),
+      model: this.requireName(source.model, 'model', where),
+      meta: this.requireMetaShape(source.meta, where),
+      ...this.requireLimits(source, where),
+    };
+  }
+
+  private requireLimits(
+    source: Record<string, unknown>,
+    where: string,
+  ): Pick<JudgeConfig, 'retry' | 'rateLimit' | 'limiter'> {
+    const retry = this.requireRetry(source.retry, where);
+    const rateLimit = this.requireRateLimit(source.rateLimit, where);
+    return { retry, rateLimit, limiter: new ConcurrencyLimiter(rateLimit?.maxConcurrency) };
+  }
+
+  private requireRetry(value: unknown, where: string): RetrySettings | undefined {
+    if (value === undefined) {
+      return undefined;
+    }
+    const retry = this.requireSettingsObject(value, 'retry', RETRY_FIELDS, where);
+    const { attempts, jitter } = retry;
+    if (
+      attempts !== undefined &&
+      !(this.isWholeNumber(attempts) && attempts >= 1 && attempts <= ConfigStore.MAX_ATTEMPTS)
+    ) {
+      throw this.failure(
+        `"retry.attempts" in ${where} must be an integer from 1 to ${ConfigStore.MAX_ATTEMPTS} ` +
+          `(1 means a failed judge request is not retried).`,
+      );
+    }
+    if (jitter !== undefined && typeof jitter !== 'boolean') {
+      throw this.failure(`"retry.jitter" in ${where} must be true or false.`);
+    }
+    return retry as RetrySettings;
+  }
+
+  private requireRateLimit(value: unknown, where: string): RateLimitSettings | undefined {
+    if (value === undefined) {
+      return undefined;
+    }
+    const rateLimit = this.requireSettingsObject(value, 'rateLimit', RATE_LIMIT_FIELDS, where);
+    const { maxConcurrency } = rateLimit;
+    if (
+      maxConcurrency !== undefined &&
+      !(this.isWholeNumber(maxConcurrency) && maxConcurrency >= 1)
+    ) {
+      throw this.failure(
+        `"rateLimit.maxConcurrency" in ${where} must be an integer of at least 1.`,
+      );
+    }
+    return rateLimit as RateLimitSettings;
+  }
+
+  private requireSettingsObject(
+    value: unknown,
+    field: string,
+    allowed: readonly string[],
+    where: string,
+  ): Record<string, unknown> {
+    if (!this.isPlainObject(value)) {
+      throw this.failure(
+        `"${field}" in ${where} must be an object with ${allowed.join(', ')} when present.`,
+      );
+    }
+    this.rejectUnknownFields(value, allowed, `"${field}" in ${where}`);
+    return value;
+  }
+
+  private isWholeNumber(value: unknown): value is number {
+    return typeof value === 'number' && Number.isInteger(value);
+  }
+
+  private requireConfigs(
+    value: unknown,
+    root: Record<string, unknown>,
+  ): ReadonlyMap<string, JudgeConfig> | undefined {
+    if (value === undefined) {
+      return undefined;
+    }
+    if (!this.isPlainObject(value)) {
+      throw this.failure(
+        `"configs" in ${this.location()} must be an object of named configs when present, ` +
+          `e.g. { "strict-content": { "provider": "...", "model": "..." } }.`,
+      );
+    }
+    return new Map(
+      Object.entries(value).map(([name, entry]) => [
+        name,
+        this.requireNamedConfig(name, entry, root),
+      ]),
+    );
+  }
+
+  private inherited(
+    entry: Record<string, unknown>,
+    root: Record<string, unknown>,
+  ): Record<string, unknown> {
+    const ownEndpoint = Object.hasOwn(entry, 'provider');
+    const inheritable = JUDGE_FIELDS.filter(
+      (field) => !(ownEndpoint && (ENDPOINT_FIELDS as readonly string[]).includes(field)),
+    );
+    const base = Object.fromEntries(
+      inheritable.filter((field) => root[field] !== undefined).map((field) => [field, root[field]]),
+    );
+    const merged = MERGED_FIELDS.filter(
+      (field) => this.isPlainObject(root[field]) && this.isPlainObject(entry[field]),
+    ).map((field) => [field, { ...(root[field] as object), ...(entry[field] as object) }]);
+    return { ...base, ...entry, ...Object.fromEntries(merged) };
+  }
+
+  private requireNamedConfig(
+    name: string,
+    entry: unknown,
+    root: Record<string, unknown>,
+  ): JudgeConfig {
+    if (name.trim().length === 0) {
+      throw this.failure(`A config name under "configs" in ${this.location()} must not be empty.`);
+    }
+    if (name === DEFAULT_CONFIG_NAME) {
+      throw this.failure(
+        `"configs" in ${this.location()} must not define "${DEFAULT_CONFIG_NAME}": ` +
+          `the top-level provider and model are the default config. Rename it.`,
+      );
+    }
+    const where = `config "${name}" in ${this.location()}`;
+    if (!this.isPlainObject(entry)) {
+      throw this.failure(`The ${where} must be an object with its own "provider" and "model".`);
+    }
+    this.rejectKeyLikeFields(entry, where);
+    this.rejectUnknownFields(entry, JUDGE_FIELDS, where);
+    return Object.freeze(this.requireJudge(this.inherited(entry, root), where));
   }
 
   private readInvocation(): Invocation {
@@ -164,14 +346,14 @@ class ConfigStore {
     return reading.value;
   }
 
-  private rejectKeyLikeFields(root: Record<string, unknown>): void {
+  private rejectKeyLikeFields(root: Record<string, unknown>, where: string): void {
     const keyLike = new Set<string>(KEY_LIKE_FIELDS);
     const found = Object.keys(root).find((field) => keyLike.has(field.toLowerCase()));
     if (found === undefined) {
       return;
     }
     throw this.failure(
-      `${this.location()} must never contain API keys: remove "${found}" and set ` +
+      `${where} must never contain API keys: remove "${found}" and set ` +
         `${this.describeKeyEnvVar(root)} instead.`,
     );
   }
@@ -193,21 +375,21 @@ class ConfigStore {
       : `${DEFAULT_JUDGE_KEY_ENV} (or the variable "apiKeyEnv" names) to the key`;
   }
 
-  private requireProviderSettings(root: Record<string, unknown>): ProviderSettings {
+  private requireProviderSettings(root: Record<string, unknown>, where: string): ProviderSettings {
     return {
-      baseUrl: this.requireBaseUrl(root.baseUrl),
-      apiKeyEnv: this.requireApiKeyEnv(root.apiKeyEnv),
+      baseUrl: this.requireBaseUrl(root.baseUrl, where),
+      apiKeyEnv: this.requireApiKeyEnv(root.apiKeyEnv, where),
     };
   }
 
-  private requireBaseUrl(value: unknown): string | undefined {
+  private requireBaseUrl(value: unknown, where: string): string | undefined {
     if (value === undefined) {
       return undefined;
     }
     const url = typeof value === 'string' ? this.parsePlainWebUrl(value) : undefined;
     if (url === undefined) {
       throw this.failure(
-        `"baseUrl" in ${this.location()} must be an http or https URL without credentials, ` +
+        `"baseUrl" in ${where} must be an http or https URL without credentials, ` +
           `query or fragment, e.g. "http://localhost:11434/v1".`,
       );
     }
@@ -231,43 +413,49 @@ class ConfigStore {
     return plain ? url : undefined;
   }
 
-  private requireApiKeyEnv(value: unknown): string | undefined {
+  private requireApiKeyEnv(value: unknown, where: string): string | undefined {
     if (value === undefined) {
       return undefined;
     }
     if (typeof value !== 'string' || !ENV_VAR_NAME.test(value)) {
       throw this.failure(
-        `"apiKeyEnv" in ${this.location()} must be the name of an environment variable ` +
+        `"apiKeyEnv" in ${where} must be the name of an environment variable ` +
           `(letters, digits and underscores, not starting with a digit), never the key itself.`,
       );
     }
     return value;
   }
 
-  private rejectUnknownFields(root: Record<string, unknown>): void {
-    const known = new Set<string>([...KNOWN_FIELDS, ...IGNORED_FIELDS]);
+  private rejectUnknownFields(
+    root: Record<string, unknown>,
+    allowed: readonly string[],
+    where: string,
+  ): void {
+    const known = new Set<string>(allowed);
     const unknown = Object.keys(root).find((field) => !known.has(field));
     if (unknown !== undefined) {
       throw this.failure(
-        `Unknown field "${unknown}" in ${this.location()}. ` +
-          `Allowed fields: ${[...KNOWN_FIELDS, ...IGNORED_FIELDS].join(', ')}.`,
+        `Unknown field "${unknown}" in ${where}. Allowed fields: ${allowed.join(', ')}.`,
       );
     }
   }
 
-  private requireName(value: unknown, field: string): string {
+  private requireName(value: unknown, field: string, where: string): string {
     if (typeof value !== 'string' || value.trim().length === 0) {
-      throw this.failure(`"${field}" in ${this.location()} must be a non-empty string.`);
+      throw this.failure(`"${field}" in ${where} must be a non-empty string.`);
     }
     return value;
   }
 
-  private requireMetaShape(value: unknown): Readonly<Record<string, unknown>> | undefined {
+  private requireMetaShape(
+    value: unknown,
+    where: string,
+  ): Readonly<Record<string, unknown>> | undefined {
     if (value === undefined) {
       return undefined;
     }
     if (!this.isPlainObject(value)) {
-      throw this.failure(`"meta" in ${this.location()} must be an object when present.`);
+      throw this.failure(`"meta" in ${where} must be an object when present.`);
     }
     return value;
   }
@@ -332,4 +520,4 @@ class ConfigStore {
 const config = new ConfigStore(new FileSystemConfigBoundary(), providerRegistry);
 
 export { config, ConfigStore };
-export type { ConfigBoundary, ConfigFileRead, CrucibleConfig, Verbosity };
+export type { ConfigBoundary, ConfigFileRead, CrucibleConfig, JudgeConfig, Verbosity };

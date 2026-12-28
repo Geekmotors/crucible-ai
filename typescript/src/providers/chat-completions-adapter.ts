@@ -18,6 +18,9 @@ class ChatCompletionsAdapter implements ProviderAdapter {
   private static readonly COMPLETIONS_PATH = '/chat/completions';
   private static readonly RETRYABLE_CLIENT_STATUSES: ReadonlySet<number> = new Set([408, 429]);
   private static readonly KEY_CHARACTERS = /^[\x21-\x7e]+$/;
+  private static readonly RETRY_AFTER = 'retry-after';
+  private static readonly WHOLE_SECONDS = /^[0-9]{1,9}$/;
+  private static readonly MS_PER_SECOND = 1000;
 
   readonly name: string;
   readonly envVar: string;
@@ -39,7 +42,7 @@ class ChatCompletionsAdapter implements ProviderAdapter {
     const headers = { ...this.authorization(), 'Content-Type': 'application/json' };
     const response = await this.fetchLike(this.url, { method: 'POST', headers, body, signal });
     if (!response.ok) {
-      throw new ProviderHttpError(this.name, response.status);
+      throw new ProviderHttpError(this.name, response.status, this.askedWaitMs(response));
     }
     const envelope = await this.parseEnvelope(response);
     this.rejectEmbeddedError(envelope);
@@ -54,6 +57,18 @@ class ChatCompletionsAdapter implements ProviderAdapter {
       return error.kind === 'infra' && error.retryable === true ? 'retryable' : 'fatal';
     }
     return 'retryable';
+  }
+
+  retryAfterMs(error: unknown): number | undefined {
+    return error instanceof ProviderHttpError ? error.retryAfterMs : undefined;
+  }
+
+  private askedWaitMs(response: ProviderHttpResponse): number | undefined {
+    const asked = response.headers?.get(ChatCompletionsAdapter.RETRY_AFTER)?.trim();
+    if (asked === undefined || !ChatCompletionsAdapter.WHOLE_SECONDS.test(asked)) {
+      return undefined;
+    }
+    return Number(asked) * ChatCompletionsAdapter.MS_PER_SECOND;
   }
 
   private authorization(): Record<string, string> {
