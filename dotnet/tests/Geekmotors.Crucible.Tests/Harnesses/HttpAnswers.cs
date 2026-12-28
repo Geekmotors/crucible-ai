@@ -17,6 +17,14 @@ internal static class HttpAnswers
             Content = new StringContent(body?.ToJsonString() ?? "null", Encoding.UTF8, JsonMediaType),
         });
 
+    public static Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> AskingToRetryAfter(int status, string retryAfter) =>
+        (_, _) =>
+        {
+            var response = new HttpResponseMessage((HttpStatusCode)status) { Content = new StringContent(string.Empty, Encoding.UTF8) };
+            response.Headers.TryAddWithoutValidation("Retry-After", retryAfter);
+            return Task.FromResult(response);
+        };
+
     public static Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> Reply(string reply) =>
         Json(200, Envelope(reply));
 

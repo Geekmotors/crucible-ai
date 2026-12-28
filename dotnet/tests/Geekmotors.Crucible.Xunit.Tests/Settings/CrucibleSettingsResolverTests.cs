@@ -169,4 +169,44 @@ public sealed class CrucibleSettingsResolverTests
 
         Assert.Equal(Redaction.None, options.Redact);
     }
+
+    [Fact]
+    public void TheFactAttributeNamesTheConfigOfATest()
+    {
+        var options = _harness.Effective(typeof(UndecoratedSample), new CrucibleFactAttribute { Config = SampleValues.MethodConfig });
+
+        Assert.Equal(SampleValues.MethodConfig, options.Config);
+    }
+
+    [Fact]
+    public void TheTheoryAttributeNamesTheConfigOfATest()
+    {
+        var options = _harness.Effective(typeof(UndecoratedSample), new CrucibleTheoryAttribute { Config = SampleValues.MethodConfig });
+
+        Assert.Equal(SampleValues.MethodConfig, options.Config);
+    }
+
+    [Fact]
+    public void TheClassAttributeNamesTheConfigOfItsTests()
+    {
+        var options = _harness.Effective(typeof(NamedConfigSample), new CrucibleFactAttribute());
+
+        Assert.Equal(SampleValues.ClassConfig, options.Config);
+    }
+
+    [Fact]
+    public void TheMethodAttributeOverridesTheConfigOfItsClass()
+    {
+        var options = _harness.Effective(typeof(NamedConfigSample), new CrucibleFactAttribute { Config = SampleValues.MethodConfig });
+
+        Assert.Equal(SampleValues.MethodConfig, options.Config);
+    }
+
+    [Fact]
+    public void ABlankConfigNameOnAnAttributeIsAUsageError()
+    {
+        var error = _harness.Rejection(typeof(UndecoratedSample), new CrucibleFactAttribute { Config = SampleValues.BlankConfig });
+
+        Assert.Equal(CrucibleErrorKind.Usage, error.Kind);
+    }
 }

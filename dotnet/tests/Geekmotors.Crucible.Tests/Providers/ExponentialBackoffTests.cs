@@ -35,6 +35,32 @@ public sealed class ExponentialBackoffTests
     }
 
     [Fact]
+    public void WithoutJitterTheWaitIsTwiceTheBaseDelay()
+    {
+        var backoff = new ExponentialBackoff(_clock, () => BackoffTimes.NoJitter);
+
+        Assert.Equal(RetryTexts.FirstFixedWait, backoff.Delay(BackoffTimes.FirstRetry, false));
+    }
+
+    [Fact]
+    public void NoWaitIsLongerThanThirtySeconds()
+    {
+        var backoff = new ExponentialBackoff(_clock, () => BackoffTimes.FullJitter);
+
+        Assert.Equal(RetryTexts.LongestWait, backoff.Delay(RetryTexts.FarRetry));
+    }
+
+    [Fact]
+    public void AWaitLongerThanATimerHoldsStillWaits()
+    {
+        var backoff = new ExponentialBackoff(_clock, () => BackoffTimes.NoJitter);
+
+        var wait = backoff.WaitAsync(RetryTexts.LongestAskedWait, CancellationToken.None);
+
+        Assert.False(wait.IsCompleted);
+    }
+
+    [Fact]
     public void JitterStretchesTheWaitUpToDouble()
     {
         var backoff = new ExponentialBackoff(_clock, () => BackoffTimes.FullJitter);

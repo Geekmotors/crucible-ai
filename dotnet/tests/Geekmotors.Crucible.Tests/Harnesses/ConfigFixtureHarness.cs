@@ -33,9 +33,15 @@ internal static class ConfigFixtureHarness
             ["testDefaults"] = RunOptionsJson.Of(config.TestDefaults),
             ["excerptChars"] = config.ExcerptChars,
         };
-        if (config.Meta is { } meta)
+        Describe(output, config.Judge);
+        if (config.Configs is { } configs)
         {
-            output["meta"] = meta.DeepClone();
+            var named = new JsonObject();
+            foreach (var (name, judge) in configs)
+            {
+                named[name] = Describe(new JsonObject { ["provider"] = ProviderNames[judge.Provider], ["model"] = judge.Model }, judge);
+            }
+            output["configs"] = named;
         }
         if (config.Invocation.Measure)
         {
@@ -44,6 +50,37 @@ internal static class ConfigFixtureHarness
         if (config.Invocation.MeasureRuns is { } measureRuns)
         {
             output["measureRuns"] = measureRuns;
+        }
+        return output;
+    }
+
+    private static JsonObject Describe(JsonObject output, JudgeTarget judge)
+    {
+        if (judge.Meta is { } meta)
+        {
+            output["meta"] = meta.DeepClone();
+        }
+        if (judge.Retry is { } retry)
+        {
+            var written = new JsonObject();
+            if (retry.Attempts is { } attempts)
+            {
+                written["attempts"] = attempts;
+            }
+            if (retry.Jitter is { } jitter)
+            {
+                written["jitter"] = jitter;
+            }
+            output["retry"] = written;
+        }
+        if (judge.RateLimit is { } rateLimit)
+        {
+            var written = new JsonObject();
+            if (rateLimit.MaxConcurrency is { } cap)
+            {
+                written["maxConcurrency"] = cap;
+            }
+            output["rateLimit"] = written;
         }
         return output;
     }

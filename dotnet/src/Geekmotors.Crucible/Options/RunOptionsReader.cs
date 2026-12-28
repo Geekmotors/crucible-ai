@@ -13,8 +13,12 @@ internal sealed class RunOptionsReader(RunOptionsValidator validator)
     private const string StrictKey = "strict";
     private const string MeasureKey = "measure";
     private const string RedactKey = "redact";
+    private const string ConfigKey = "config";
 
-    private static readonly string[] KnownKeys = [RunsKey, ThresholdKey, InferenceTimeoutKey, TestTimeoutKey, StrictKey, MeasureKey, RedactKey];
+    private static readonly string[] KnownKeys =
+    [
+        RunsKey, ThresholdKey, InferenceTimeoutKey, TestTimeoutKey, StrictKey, MeasureKey, RedactKey, ConfigKey,
+    ];
 
     public RunOptions Read(JsonNode? options, RunOptionsSource source)
     {
@@ -35,6 +39,7 @@ internal sealed class RunOptionsReader(RunOptionsValidator validator)
             Strict = Flag(members, StrictKey, source),
             Measure = Flag(members, MeasureKey, source),
             Redact = Level(members, source),
+            Config = Name(members, source),
         };
         return validator.Validate(read, source);
     }
@@ -69,6 +74,15 @@ internal sealed class RunOptionsReader(RunOptionsValidator validator)
             return null;
         }
         return ReadFlag(node) ?? throw validator.Rejection(source, $"\"{key}\" must be true or false.");
+    }
+
+    private string? Name(JsonObject members, RunOptionsSource source)
+    {
+        if (!members.TryGetPropertyValue(ConfigKey, out var node))
+        {
+            return null;
+        }
+        return ReadText(node) ?? throw validator.Rejection(source, $"\"{ConfigKey}\" must be the name of a config, a non-empty string.");
     }
 
     private Redaction? Level(JsonObject members, RunOptionsSource source)

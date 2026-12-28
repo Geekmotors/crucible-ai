@@ -36,6 +36,10 @@ internal static class RunOptionsJson
         {
             json["redact"] = Word(redact);
         }
+        if (options.Config is { } config)
+        {
+            json["config"] = config;
+        }
         return json;
     }
 
@@ -54,6 +58,10 @@ internal static class RunOptionsJson
         if (options.MeasureRuns is { } measureRuns)
         {
             json["measureRuns"] = measureRuns;
+        }
+        if (options.Config is { } config)
+        {
+            json["config"] = config;
         }
         return json;
     }

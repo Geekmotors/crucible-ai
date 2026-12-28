@@ -1,3 +1,5 @@
+using CrucibleAI.Text;
+
 namespace CrucibleAI.Options;
 
 internal sealed class RunOptionsValidator
@@ -25,6 +27,10 @@ internal sealed class RunOptionsValidator
         if (options.Redact is { } redact && !Enum.IsDefined(redact))
         {
             throw Rejection(source, "\"redact\" must be None, Content or All.");
+        }
+        if (options.Config is { } config && EcmaScriptTrim.Trim(config).Length == 0)
+        {
+            throw Rejection(source, "\"config\" must be the name of a config, a non-empty string.");
         }
         return options;
     }

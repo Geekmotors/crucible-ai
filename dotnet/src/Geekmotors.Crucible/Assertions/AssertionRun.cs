@@ -1,10 +1,17 @@
+using CrucibleAI.Judging;
 using CrucibleAI.Providers;
 using CrucibleAI.Runs;
 using CrucibleAI.Tracing;
 
 namespace CrucibleAI.Assertions;
 
-internal sealed record AssertionRun(RunRecord Record, bool Strict, TimeSpan InferenceTimeout, IJudgeObserver Observer, CancellationToken Cancellation)
+internal sealed record AssertionRun(
+    RunRecord Record,
+    bool Strict,
+    TimeSpan InferenceTimeout,
+    IJudgeObserver Observer,
+    CancellationToken Cancellation,
+    JudgeChannel? Channel = null)
 {
     public async Task<T> JudgeAsync<T>(Func<IJudgeObserver, Task<T>> ask)
     {

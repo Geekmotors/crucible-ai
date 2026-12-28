@@ -8,7 +8,8 @@ internal sealed record ResolvedRunOptions(
     bool Strict,
     bool Measure = false,
     int? MeasureRuns = null,
-    Redaction Redact = Redaction.None)
+    Redaction Redact = Redaction.None,
+    string? Config = null)
 {
     public int ExecutedRuns => MeasureRuns ?? Runs;
 

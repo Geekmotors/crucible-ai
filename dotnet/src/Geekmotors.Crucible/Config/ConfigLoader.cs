@@ -26,16 +26,35 @@ internal sealed class ConfigLoader(ConfigFileLocator files, IEnvironment environ
     private const string ExcerptCharsField = "excerptChars";
     private const string BaseUrlField = "baseUrl";
     private const string ApiKeyEnvField = "apiKeyEnv";
+    private const string RetryField = "retry";
+    private const string RateLimitField = "rateLimit";
+    private const string ConfigsField = "configs";
+    private const string AttemptsField = "attempts";
+    private const string JitterField = "jitter";
+    private const string MaxConcurrencyField = "maxConcurrency";
     private const string SchemaField = "$schema";
+    private const string TopLevel = "the config file";
     private const int DefaultExcerptChars = 500;
 
     private static readonly string[] FileNames = [JsonFileName, JsoncFileName];
 
-    private static readonly string[] JudgeFields = [ProviderField, ModelField, BaseUrlField, ApiKeyEnvField, MetaField];
+    private static readonly string[] JudgeFields =
+    [
+        ProviderField, ModelField, BaseUrlField, ApiKeyEnvField, MetaField, RetryField, RateLimitField,
+    ];
+
+    private static readonly string[] EndpointFields = [BaseUrlField, ApiKeyEnvField];
+
+    private static readonly string[] MergedFields = [RetryField, RateLimitField];
+
+    private static readonly string[] RetryFields = [AttemptsField, JitterField];
+
+    private static readonly string[] RateLimitFields = [MaxConcurrencyField];
 
     private static readonly string[] KnownFields =
     [
-        ProviderField, ModelField, MetaField, VerbosityField, TestDefaultsField, ExcerptCharsField, BaseUrlField, ApiKeyEnvField, SchemaField,
+        ProviderField, ModelField, MetaField, VerbosityField, TestDefaultsField, ExcerptCharsField, BaseUrlField, ApiKeyEnvField,
+        RetryField, RateLimitField, ConfigsField, SchemaField,
     ];
 
     private static readonly HashSet<string> KeyLikeFields = new(StringComparer.Ordinal)
@@ -73,33 +92,186 @@ internal sealed class ConfigLoader(ConfigFileLocator files, IEnvironment environ
     public JudgeConfig Load()
     {
         var root = Root(ReadFile() ?? throw Missing());
-        RejectKeyLikeFields(root);
-        RejectUnknownFields(root);
-        var providerName = RequireName(root, ProviderField);
-        var baseUrl = OptionalBaseUrl(root);
-        var apiKeyEnv = OptionalApiKeyEnv(root);
-        var provider = RequireProvider(providerName, baseUrl);
-        var model = RequireName(root, ModelField);
-        var meta = OptionalMeta(root);
+        RejectKeyLikeFields(root, TopLevel);
+        RejectUnknownFields(root, KnownFields, TopLevel);
+        var judge = Judge(root, TopLevel);
+        var configs = Configs(root);
         var run = Run(root);
         return new JudgeConfig(
-            provider, model, meta, run.Verbosity, run.TestDefaults, run.TestDefaultsNode, run.ExcerptChars, baseUrl, apiKeyEnv, run.Invocation);
+            judge.Provider,
+            judge.Model,
+            judge.Meta,
+            run.Verbosity,
+            run.TestDefaults,
+            run.TestDefaultsNode,
+            run.ExcerptChars,
+            judge.BaseUrl,
+            judge.ApiKeyEnv,
+            run.Invocation,
+            judge.Retry,
+            judge.RateLimit,
+            configs);
     }
 
     public RunSettings LoadRunSettings(IWarningSink warnings)
     {
         var root = ReadFile() is { } text ? Root(text) : [];
-        RejectKeyLikeFields(root);
-        RejectUnknownFields(root);
+        RejectKeyLikeFields(root, TopLevel);
+        RejectUnknownFields(root, KnownFields, TopLevel);
         var ignored = JudgeFields.Where(root.ContainsKey).ToArray();
+        var configs = Configs(root);
         if (ignored.Length > 0)
         {
             warnings.Write(
                 $"Crucible: the judge is the IChatClient passed to Crucible.UseJudge, so {string.Join(", ", ignored)} "
-                + "in the config file are ignored. Remove them to silence this warning.");
+                + (configs is { Count: > 0 }
+                    ? "at the top level of the config file do not set the default judge; they only fill what a named config under "
+                      + "\"configs\" leaves out."
+                    : "in the config file are ignored. Remove them to silence this warning."));
         }
-        return Run(root);
+        return Run(root) with { Configs = configs };
     }
+
+    private JudgeTarget Judge(JsonObject source, string where)
+    {
+        var providerName = RequireName(source, ProviderField, where);
+        var baseUrl = OptionalBaseUrl(source, where);
+        var apiKeyEnv = OptionalApiKeyEnv(source, where);
+        var provider = RequireProvider(providerName, baseUrl, where);
+        var model = RequireName(source, ModelField, where);
+        var meta = OptionalMeta(source, where);
+        return new JudgeTarget(provider, model, meta, baseUrl, apiKeyEnv, OptionalRetry(source, where), OptionalRateLimit(source, where));
+    }
+
+    private Dictionary<string, JudgeTarget>? Configs(JsonObject root)
+    {
+        if (!root.TryGetPropertyValue(ConfigsField, out var node))
+        {
+            return null;
+        }
+        if (node is not JsonObject entries)
+        {
+            throw Failure(
+                "\"configs\" in the config file must be an object of named configs when present, "
+                + "e.g. { \"strict-content\": { \"provider\": \"...\", \"model\": \"...\" } }.");
+        }
+        var configs = new Dictionary<string, JudgeTarget>(StringComparer.Ordinal);
+        foreach (var (name, entry) in entries)
+        {
+            configs[name] = Named(name, entry, root);
+        }
+        return configs;
+    }
+
+    private JudgeTarget Named(string name, JsonNode? entry, JsonObject root)
+    {
+        if (EcmaScriptTrim.Trim(name).Length == 0)
+        {
+            throw Failure("A config name under \"configs\" in the config file must not be empty.");
+        }
+        if (string.Equals(name, JudgeConfig.DefaultName, StringComparison.Ordinal))
+        {
+            throw Failure(
+                $"\"configs\" in the config file must not define \"{JudgeConfig.DefaultName}\": the top-level provider and model "
+                + "are the default config. Rename it.");
+        }
+        var where = $"config \"{name}\" of the config file";
+        if (entry is not JsonObject own)
+        {
+            throw Failure($"The {where} must be an object; it sets only what differs from the top level.");
+        }
+        RejectKeyLikeFields(own, where);
+        RejectUnknownFields(own, JudgeFields, where);
+        return Judge(Inherited(own, root), where);
+    }
+
+    private static JsonObject Inherited(JsonObject own, JsonObject root)
+    {
+        var ownEndpoint = own.ContainsKey(ProviderField);
+        var merged = new JsonObject();
+        foreach (var field in JudgeFields.Where(field => !(ownEndpoint && EndpointFields.Contains(field, StringComparer.Ordinal))))
+        {
+            if (root.TryGetPropertyValue(field, out var inherited))
+            {
+                merged[field] = inherited?.DeepClone();
+            }
+        }
+        foreach (var (field, value) in own)
+        {
+            merged[field] = MergedFields.Contains(field, StringComparer.Ordinal) && value is JsonObject members && root[field] is JsonObject outer
+                ? Overlaid(outer, members)
+                : value?.DeepClone();
+        }
+        return merged;
+    }
+
+    private static JsonObject Overlaid(JsonObject outer, JsonObject inner)
+    {
+        var overlaid = (JsonObject)outer.DeepClone();
+        foreach (var (member, value) in inner)
+        {
+            overlaid[member] = value?.DeepClone();
+        }
+        return overlaid;
+    }
+
+    private static RetrySettings? OptionalRetry(JsonObject source, string where)
+    {
+        if (Settings(source, RetryField, RetryFields, where) is not { } retry)
+        {
+            return null;
+        }
+        int? attempts = null;
+        if (retry.TryGetPropertyValue(AttemptsField, out var attemptsNode))
+        {
+            attempts = Whole(attemptsNode) is { } count and >= 1 and <= RetrySettings.MaxAttempts
+                ? (int)count
+                : throw Failure(
+                    $"\"retry.attempts\" in {where} must be an integer from 1 to "
+                    + $"{RetrySettings.MaxAttempts.ToString(System.Globalization.CultureInfo.InvariantCulture)} "
+                    + "(1 means a failed judge request is not retried).");
+        }
+        bool? jitter = null;
+        if (retry.TryGetPropertyValue(JitterField, out var jitterNode))
+        {
+            jitter = jitterNode is JsonValue value && value.TryGetValue<bool>(out var flag)
+                ? flag
+                : throw Failure($"\"retry.jitter\" in {where} must be true or false.");
+        }
+        return new RetrySettings(attempts, jitter);
+    }
+
+    private static RateLimitSettings? OptionalRateLimit(JsonObject source, string where)
+    {
+        if (Settings(source, RateLimitField, RateLimitFields, where) is not { } rateLimit)
+        {
+            return null;
+        }
+        if (!rateLimit.TryGetPropertyValue(MaxConcurrencyField, out var node))
+        {
+            return new RateLimitSettings(null);
+        }
+        return Whole(node) is { } cap and >= 1 and <= int.MaxValue
+            ? new RateLimitSettings((int)cap)
+            : throw Failure($"\"rateLimit.maxConcurrency\" in {where} must be an integer of at least 1.");
+    }
+
+    private static JsonObject? Settings(JsonObject source, string field, string[] allowed, string where)
+    {
+        if (!source.TryGetPropertyValue(field, out var node))
+        {
+            return null;
+        }
+        if (node is not JsonObject settings)
+        {
+            throw Failure($"\"{field}\" in {where} must be an object with {string.Join(", ", allowed)} when present.");
+        }
+        RejectUnknownFields(settings, allowed, $"\"{field}\" in {where}");
+        return settings;
+    }
+
+    private static double? Whole(JsonNode? node) =>
+        node is JsonValue value && value.TryGetValue<double>(out var number) && Math.Floor(number) == number ? number : null;
 
     private RunSettings Run(JsonObject root)
     {
@@ -161,30 +333,32 @@ internal sealed class ConfigLoader(ConfigFileLocator files, IEnvironment environ
     private JsonObject Root(string text) =>
         _reader.Read(text) as JsonObject ?? throw Failure("The config file must contain a single JSON object at the root.");
 
-    private static void RejectKeyLikeFields(JsonObject root)
+    private static void RejectKeyLikeFields(JsonObject root, string where)
     {
         if (root.Select(member => member.Key).FirstOrDefault(name => KeyLikeFields.Contains(name.ToLowerInvariant())) is { } keyLike)
         {
             throw Failure(
-                $"The config file must never contain API keys: remove \"{keyLike}\" and set the key in the environment variable "
+                $"{Sentence(where)} must never contain API keys: remove \"{keyLike}\" and set the key in the environment variable "
                 + "\"apiKeyEnv\" names (default CRUCIBLE_JUDGE_KEY) instead.");
         }
     }
 
-    private static void RejectUnknownFields(JsonObject root)
+    private static void RejectUnknownFields(JsonObject root, string[] allowed, string where)
     {
-        if (root.Select(member => member.Key).FirstOrDefault(name => !KnownFields.Contains(name, StringComparer.Ordinal)) is { } unknown)
+        if (root.Select(member => member.Key).FirstOrDefault(name => !allowed.Contains(name, StringComparer.Ordinal)) is { } unknown)
         {
-            throw Failure($"Unknown field \"{unknown}\" in the config file. Allowed fields: {string.Join(", ", KnownFields)}.");
+            throw Failure($"Unknown field \"{unknown}\" in {where}. Allowed fields: {string.Join(", ", allowed)}.");
         }
     }
 
-    private static string RequireName(JsonObject root, string field) =>
+    private static string Sentence(string where) => string.Concat(where[..1].ToUpperInvariant(), where.AsSpan(1));
+
+    private static string RequireName(JsonObject root, string field, string where) =>
         root.TryGetPropertyValue(field, out var node) && Text(node) is { } text && EcmaScriptTrim.Trim(text).Length > 0
             ? text
-            : throw Failure($"\"{field}\" in the config file must be a non-empty string.");
+            : throw Failure($"\"{field}\" in {where} must be a non-empty string.");
 
-    private HttpUrl? OptionalBaseUrl(JsonObject root)
+    private HttpUrl? OptionalBaseUrl(JsonObject root, string where)
     {
         if (!root.TryGetPropertyValue(BaseUrlField, out var node))
         {
@@ -195,11 +369,11 @@ internal sealed class ConfigLoader(ConfigFileLocator files, IEnvironment environ
             return url;
         }
         throw Failure(
-            "\"baseUrl\" in the config file must be an http or https URL without credentials, query or fragment, "
+            $"\"baseUrl\" in {where} must be an http or https URL without credentials, query or fragment, "
             + "e.g. \"http://localhost:11434/v1\".");
     }
 
-    private static string? OptionalApiKeyEnv(JsonObject root)
+    private static string? OptionalApiKeyEnv(JsonObject root, string where)
     {
         if (!root.TryGetPropertyValue(ApiKeyEnvField, out var node))
         {
@@ -208,7 +382,7 @@ internal sealed class ConfigLoader(ConfigFileLocator files, IEnvironment environ
         return Text(node) is { } name && IsVariableName(name)
             ? name
             : throw Failure(
-                "\"apiKeyEnv\" in the config file must be the name of an environment variable "
+                $"\"apiKeyEnv\" in {where} must be the name of an environment variable "
                 + "(letters, digits and underscores, not starting with a digit), never the key itself.");
     }
 
@@ -217,7 +391,7 @@ internal sealed class ConfigLoader(ConfigFileLocator files, IEnvironment environ
         && (char.IsAsciiLetter(name[0]) || name[0] == '_')
         && name.All(unit => char.IsAsciiLetterOrDigit(unit) || unit == '_');
 
-    private static ProviderKind RequireProvider(string name, HttpUrl? baseUrl)
+    private static ProviderKind RequireProvider(string name, HttpUrl? baseUrl, string where)
     {
         if (!Providers.TryGetValue(name, out var provider))
         {
@@ -225,22 +399,22 @@ internal sealed class ConfigLoader(ConfigFileLocator files, IEnvironment environ
         }
         if (provider == ProviderKind.OpenAiCompatible && baseUrl is null)
         {
-            throw Failure("The \"openai-compatible\" provider needs \"baseUrl\" in the config file.");
+            throw Failure($"The \"openai-compatible\" provider needs \"baseUrl\" in {where}.");
         }
         if (provider != ProviderKind.OpenAiCompatible && baseUrl is not null)
         {
-            throw Failure($"The \"{name}\" provider takes no \"baseUrl\"; remove it from the config file.");
+            throw Failure($"The \"{name}\" provider takes no \"baseUrl\"; remove it from {where}.");
         }
         return provider;
     }
 
-    private static JsonObject? OptionalMeta(JsonObject root)
+    private static JsonObject? OptionalMeta(JsonObject root, string where)
     {
         if (!root.TryGetPropertyValue(MetaField, out var node))
         {
             return null;
         }
-        return node as JsonObject ?? throw Failure("\"meta\" in the config file must be an object when present.");
+        return node as JsonObject ?? throw Failure($"\"meta\" in {where} must be an object when present.");
     }
 
     private Verbosity EffectiveVerbosity(JsonObject root)

@@ -45,7 +45,8 @@ internal static class RunOptionsFixtureHarness
         var invocation = layers["invocation"] is JsonObject invoked
             ? new Invocation(invoked["mode"]?.GetValue<string>() == "measure", invoked["measureRuns"]?.GetValue<int>())
             : null;
-        var resolved = Resolver.Resolve(declared, invocation);
+        var configs = layers["configs"]?.AsArray().Select(name => name!.GetValue<string>()).ToArray();
+        var resolved = Resolver.Resolve(declared, invocation, configs);
         if (layers["call"] is JsonObject call)
         {
             resolved = resolved.ForCall(call["strict"]?.GetValue<bool>());

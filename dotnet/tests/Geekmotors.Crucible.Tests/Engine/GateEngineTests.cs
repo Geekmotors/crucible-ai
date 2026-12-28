@@ -456,6 +456,53 @@ public sealed class GateEngineTests
     }
 
     [Fact]
+    public async Task ATestUnderANamedConfigIsJudgedByThatConfigsJudge()
+    {
+        var harness = new EngineHarness(
+            new EchoJudgeClient(NamedConfigs.DefaultJudge), NamedConfigs.Config, named: new EchoJudgeClient(NamedConfigs.NamedJudge));
+        string? judgedBy = null;
+
+        await harness.RunAsync(
+            NamedConfigs.NamedSmoke, async _ => judgedBy = await Crucible.ExtractAsync<string>(EngineTexts.Response, EngineTexts.Target));
+
+        Assert.Equal(NamedConfigs.NamedJudge, judgedBy);
+    }
+
+    [Fact]
+    public async Task ATestWithoutAConfigIsJudgedByTheDefaultJudge()
+    {
+        var harness = new EngineHarness(
+            new EchoJudgeClient(NamedConfigs.DefaultJudge), NamedConfigs.Config, named: new EchoJudgeClient(NamedConfigs.NamedJudge));
+        string? judgedBy = null;
+
+        await harness.RunAsync(
+            EngineRuns.Smoke, async _ => judgedBy = await Crucible.ExtractAsync<string>(EngineTexts.Response, EngineTexts.Target));
+
+        Assert.Equal(NamedConfigs.DefaultJudge, judgedBy);
+    }
+
+    [Fact]
+    public async Task TheReportOfATestUnderANamedConfigNamesThatConfigsModel()
+    {
+        var harness = new EngineHarness(config: NamedConfigs.Config);
+
+        var error = await Assert.ThrowsAsync<CrucibleVerdictException>(
+            () => harness.RunAsync(NamedConfigs.NamedSmoke, _ => throw new InvalidOperationException(EngineTexts.Problem)));
+
+        Assert.Contains(NamedConfigs.NamedModel, error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AConfigTheFileDoesNotDefineIsAConfigError()
+    {
+        var harness = new EngineHarness(config: NamedConfigs.Config);
+
+        var error = await Assert.ThrowsAsync<CrucibleException>(() => harness.RunAsync(NamedConfigs.UndefinedSmoke, _ => Task.CompletedTask));
+
+        Assert.Equal(CrucibleErrorKind.Config, error.Kind);
+    }
+
+    [Fact]
     public async Task AFailedRunsMessageIsInTheReportWhenNothingRedacts()
     {
         var harness = new EngineHarness();

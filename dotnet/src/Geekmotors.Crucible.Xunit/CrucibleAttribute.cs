@@ -45,6 +45,13 @@ public sealed class CrucibleAttribute : Attribute, ICrucibleSettings
     /// </summary>
     public Redaction Redact { get => _settings.Redact ?? Redaction.None; set => _settings.Redact = value; }
 
+    /// <summary>
+    /// The name of the judge config the test is judged with: <c>"default"</c> (the config file's top-level provider and
+    /// model) or a name defined under <c>configs</c> in the config file. A name the config file does not define fails the
+    /// test with a config error. Reads null when not set here (inherited).
+    /// </summary>
+    public string? Config { get => _settings.Config; set => _settings.Config = value; }
+
     /// <summary>Whether the runs execute one after another instead of all at once. Reads false when not set here (inherited).</summary>
     public bool Sequential { get => _settings.Sequential ?? false; set => _settings.Sequential = value; }
 

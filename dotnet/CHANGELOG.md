@@ -6,6 +6,32 @@ of `Geekmotors.Crucible`. The project follows [Semantic Versioning](https://semv
 may contain breaking changes, and they are marked **Breaking** below. The TypeScript package `crucible-ai` has its own
 [changelog](https://github.com/Geekmotors/crucible-ai/blob/main/typescript/CHANGELOG.md).
 
+## Unreleased
+
+### Added
+
+- Named configs: `configs` in the config file defines more judges beside the top-level one, each with any of
+  `provider`, `model`, `baseUrl`, `apiKeyEnv`, `meta`, `retry` and `rateLimit`; what a named config leaves out it
+  inherits from the top level (`baseUrl` and `apiKeyEnv` only when it does not set its own `provider`). `Config` on
+  `[CrucibleFact]`, `[CrucibleTheory]`, `[Crucible]`, `RunOptions` and in `testDefaults` (`"config"`) names the
+  config a test is judged with, nearest wins; `"default"` is the top-level judge. The report's judge stamp names the
+  provider and model that judged the test. A name the file does not define is a `config` error. With
+  `Crucible.UseJudge`, the `IChatClient` is the `default` config and a named config is still judged by its own
+  provider. See
+  [Named configs](https://github.com/Geekmotors/crucible-ai/blob/main/docs/configuration.md#named-configs).
+- `retry` in the config file (top level and per named config): `attempts` (1 to 10, default 3) sets how often a
+  failed judge request is tried, `jitter` (default `true`) whether the waits between tries are randomised. See
+  [retry](https://github.com/Geekmotors/crucible-ai/blob/main/docs/configuration.md#retry).
+- `rateLimit.maxConcurrency` in the config file (top level and per named config) caps the judge calls in flight to
+  that config's endpoint; further calls wait their turn, and that wait does not count against `InferenceTimeout`.
+  See [rateLimit](https://github.com/Geekmotors/crucible-ai/blob/main/docs/configuration.md#ratelimit).
+
+### Changed
+
+- A `Retry-After` header of whole seconds on a failed judge response (429, 408 or 5xx) now sets the wait before
+  the next attempt, in place of the computed backoff.
+- No backoff wait is longer than 30 seconds.
+
 ## 0.4.0
 
 ### Added

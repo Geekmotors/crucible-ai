@@ -14,7 +14,14 @@ internal sealed record JudgeConfig(
     int ExcerptChars,
     HttpUrl? BaseUrl,
     string? ApiKeyEnv,
-    Invocation Invocation)
+    Invocation Invocation,
+    RetrySettings? Retry = null,
+    RateLimitSettings? RateLimit = null,
+    IReadOnlyDictionary<string, JudgeTarget>? Configs = null)
 {
-    public RunSettings Run => new(Verbosity, TestDefaults, TestDefaultsNode, ExcerptChars, Invocation);
+    public const string DefaultName = "default";
+
+    public JudgeTarget Judge => new(Provider, Model, Meta, BaseUrl, ApiKeyEnv, Retry, RateLimit);
+
+    public RunSettings Run => new(Verbosity, TestDefaults, TestDefaultsNode, ExcerptChars, Invocation, Configs);
 }

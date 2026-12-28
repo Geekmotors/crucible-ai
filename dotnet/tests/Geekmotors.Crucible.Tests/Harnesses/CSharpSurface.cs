@@ -82,6 +82,7 @@ internal static class CSharpSurface
             ["runOptions:strict"] = Property(typeof(RunOptions), nameof(RunOptions.Strict)),
             ["runOptions:measure"] = Property(typeof(RunOptions), nameof(RunOptions.Measure)),
             ["runOptions:redact"] = Property(typeof(RunOptions), nameof(RunOptions.Redact)),
+            ["runOptions:config"] = Property(typeof(RunOptions), nameof(RunOptions.Config)),
             ["callOptions:coherent.facts"] = Property(typeof(CoherentOptions), nameof(CoherentOptions.Facts)),
             ["callOptions:extract.as"] = SurfaceMapping.To(typeof(CrucibleContext).GetMethod(nameof(CrucibleContext.ExtractAsync))!.IsGenericMethodDefinition, AsReason),
             ["callOptions:extract.strict"] = Property(typeof(ExtractOptions), nameof(ExtractOptions.Strict)),
