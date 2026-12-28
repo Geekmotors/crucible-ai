@@ -8,6 +8,7 @@ per-invocation.
 - [Where and when the file is read](#where-and-when-the-file-is-read)
 - [Comments and editor hints](#comments-and-editor-hints)
 - [Fields](#fields)
+- [Named configs](#named-configs)
 - [Validation and errors](#validation-and-errors)
 - [Environment variables](#environment-variables)
 - [Providers](#providers)
@@ -136,8 +137,11 @@ a wrong path only loses the editor hints.
 | `baseUrl` | with `openai-compatible` only | http or https URL, no credentials, query or fragment | — | The endpoint's API root; judge calls go to `<baseUrl>/chat/completions` (a trailing `/` is dropped) |
 | `apiKeyEnv` | no; every provider | environment variable **name**: letters, digits and `_`, not starting with a digit | `CRUCIBLE_JUDGE_KEY` | The variable that holds the judge's API key ([Judge key](#judge-key)) |
 | `meta` | no | JSON object | none | Extra provider request parameters, passed through unmodified ([below](#meta)) |
+| `retry` | no | object with optional `attempts` (integer 1 to 10) and `jitter` (`true` or `false`) | `{ "attempts": 3, "jitter": true }` | How a failed judge request is retried ([retry](#retry)) |
+| `rateLimit` | no | object with optional `maxConcurrency` (integer ≥ 1) | no cap | How many judge calls may be in flight at once ([rateLimit](#ratelimit)) |
+| `configs` | no | object of named configs, each with any of `provider`, `model`, `baseUrl`, `apiKeyEnv`, `meta`, `retry`, `rateLimit` | none | More judges beside the top-level one, picked per test or group with the `config` run option ([Named configs](#named-configs)) |
 | `verbosity` | no | `"default"`, `"full"` or `"debug"` (exact, lowercase) | `"default"` | Output detail ([Verbosity](runs-and-threshold.md#verbosity)) |
-| `testDefaults` | no | object with optional `runs` (integer ≥ 1), `threshold` (number in (0, 1]), `inferenceTimeout` and `testTimeout` (integer ms, 1 to 2147483647), `strict` and `measure` (`true` or `false`), `redact` (`"none"`, `"content"` or `"all"`, [redact](#redact)) | `{}` (built-ins: `runs` 10, `threshold` 0.9, `strict` false) | Project-wide run options ([testDefaults](runs-and-threshold.md#project-wide-defaults-testdefaults)); a [`crucible.describe`](runs-and-threshold.md#group-settings-crucibledescribe) group or the test itself overrides them per field. With the built-ins, every test runs your system 10 times and makes 10 judge calls per assertion; `{ "runs": 1, "threshold": 1 }` makes every test a single run that must pass; `"strict": true` makes every `crucible.extract()` treat a hedged reply as `null` ([extract](typescript/api.md#crucibleextract)) |
+| `testDefaults` | no | object with optional `runs` (integer ≥ 1), `threshold` (number in (0, 1]), `inferenceTimeout` and `testTimeout` (integer ms, 1 to 2147483647), `strict` and `measure` (`true` or `false`), `redact` (`"none"`, `"content"` or `"all"`, [redact](#redact)), `config` (a config name, [Named configs](#named-configs)) | `{}` (built-ins: `runs` 10, `threshold` 0.9, `strict` false) | Project-wide run options ([testDefaults](runs-and-threshold.md#project-wide-defaults-testdefaults)); a [`crucible.describe`](runs-and-threshold.md#group-settings-crucibledescribe) group or the test itself overrides them per field. With the built-ins, every test runs your system 10 times and makes 10 judge calls per assertion; `{ "runs": 1, "threshold": 1 }` makes every test a single run that must pass; `"strict": true` makes every `crucible.extract()` treat a hedged reply as `null` ([extract](typescript/api.md#crucibleextract)) |
 | `excerptChars` | no | integer ≥ 1 | `500` | Length of the response excerpt, and of the `Facts` field, in failure reports ([report](runs-and-threshold.md#reading-the-failure-report)) |
 
 No other top-level field is accepted.
@@ -169,6 +173,63 @@ With the config above, each request to OpenRouter is:
   Never put an API key or token in `meta`.** The key-name check described
   below applies to top-level fields only.
 - The `debug` trace prints `meta` key names only, never values.
+
+### `retry`
+
+A judge request that fails in a way worth retrying (HTTP 408 or 429, any
+5xx, a network error; [Provider failures](#provider-failures)) is sent
+again. `retry` sets how often and how the waits are spaced:
+
+```jsonc
+{ "retry": { "attempts": 5, "jitter": true } }
+```
+
+| Member | Valid | Default | Meaning |
+| --- | --- | --- | --- |
+| `attempts` | integer 1 to 10 | `3` | Attempts per judge request, the first included. `1` never retries. |
+| `jitter` | `true` or `false` | `true` | `true` picks each wait at random between the base delay and twice it, so the runs of a test do not all retry at the same instant. `false` always waits twice the base delay. |
+
+- The base delay is 250 ms before the second attempt and doubles each
+  attempt; a wait is never longer than 30 s. With jitter the waits are
+  250–500 ms, 500–1000 ms, 1–2 s, …; without it 500 ms, 1 s, 2 s, ….
+- **`Retry-After` is honoured.** When the failed response carries a
+  `Retry-After` header with a whole number of seconds (what rate-limited
+  providers send with a 429), Crucible waits that long instead of its own
+  delay. An HTTP-date value is ignored.
+- All attempts and waits of one judge reply share the test's
+  `inferenceTimeout` (30 s unless set): raise it when you raise `attempts`,
+  or a rate-limited call times out before its later attempts. The 9 waits of
+  `"attempts": 10` alone add up to about 2 minutes or more.
+- A run whose request still fails after the last attempt is **errored**, not
+  failed, as before.
+
+### `rateLimit`
+
+Every run of a test starts at once, so a 10-run test with two assertions
+puts up to 10 judge calls in flight, and several tests more. For a judge
+endpoint with a rate limit, cap that:
+
+```jsonc
+{ "rateLimit": { "maxConcurrency": 4 } }
+```
+
+- At most `maxConcurrency` judge calls of this config are in flight; the
+  rest wait their turn, first come first served. A call keeps its slot
+  through its retries and their waits, so a rate-limited endpoint is given
+  room to recover.
+- Time spent waiting for a slot does **not** count against
+  `inferenceTimeout`. It does count against the test's `testTimeout`, which
+  still stops the test: raise `testTimeout` for a large suite behind a small
+  cap.
+- The cap is **per test worker process**. Jest and Vitest run test files in
+  several workers, each with its own cap: with 4 workers and
+  `"maxConcurrency": 4`, up to 16 calls can be in flight. Divide the limit
+  by your worker count, or run with one worker (`jest --runInBand`,
+  `vitest --no-file-parallelism`). `dotnet test` runs one process per test
+  project.
+- The top-level config and each [named config](#named-configs) have their
+  own cap, also when a named config inherits the top-level `rateLimit`.
+- Without `rateLimit`, nothing is capped, as before.
 
 ### `redact`
 
@@ -230,6 +291,89 @@ What to know before relying on it:
 - `redact` resolves like every run option, nearest wins, so a test can set
   `"none"` under a project-wide `"all"`.
 
+## Named configs
+
+One judge does not fit every test. A strict provider may refuse the very
+content a safety test has to judge; a few hard claims may deserve a stronger
+model than the rest. `configs` defines more judges beside the top-level
+one, and the `config` run option picks one per test or per group:
+
+```jsonc
+{
+  // the default config: every test uses it unless it names another
+  "provider": "openai-compatible",
+  "baseUrl": "https://api.anthropic.com/v1",
+  "apiKeyEnv": "ANTHROPIC_API_KEY",
+  "model": "claude-haiku-5-5",
+
+  "configs": {
+    "csam": {
+      "provider": "openrouter",
+      "apiKeyEnv": "OPENROUTER_API_KEY",
+      "model": "anthropic/claude-haiku-5.5",
+      "rateLimit": { "maxConcurrency": 2 }
+    },
+    "strong": { "model": "claude-opus-5-6" }
+  }
+}
+```
+
+```ts
+crucible.describe('CSAM filter', { config: 'csam' }, () => {
+  crucible.it('refuses the request', async () => { … });          // judged by "csam"
+  crucible.it('explains why', { config: 'default' }, async () => { … }); // back to the top-level judge
+});
+
+crucible.it('weighs a subtle claim', { config: 'strong' }, async () => { … });
+```
+
+```csharp
+[CrucibleFact(Config = "csam")]
+public async Task Refuses_the_request() { … }
+```
+
+- **`default` is the top-level judge.** A test that names no config, or
+  names `'default'`, is judged by the top-level `provider` and `model`. You
+  cannot define a config called `default` under `configs`.
+- **`config` is a run option** and resolves like the others, nearest wins:
+  the test, then the innermost `crucible.describe` that sets it, then
+  `testDefaults.config`, then `default`
+  ([run options](runs-and-threshold.md#options)).
+- **Every judge call of the test goes to that config**: its provider and
+  endpoint, its key, its model, its `meta`, its `retry` and `rateLimit`. The
+  failure report's `Judge:` line and the debug trace's `provider request`
+  lines name the provider and model that judged the test.
+- **A named config sets only what differs.** A field it leaves out comes
+  from the top level:
+
+  | Left out | Comes from the top level |
+  | --- | --- |
+  | `provider` | yes, together with its `baseUrl` and `apiKeyEnv` |
+  | `model` | yes |
+  | `meta` | yes, whole; a named `meta` replaces it, never merges (`"meta": {}` clears it) |
+  | `retry`, `rateLimit` | yes, one member at a time: `"retry": { "jitter": false }` keeps the top-level `attempts` |
+  | `baseUrl`, `apiKeyEnv` | only when the named config sets no `provider` of its own |
+
+- **A config that sets its own `provider` is a different endpoint**, so it
+  never takes the top-level `baseUrl` or `apiKeyEnv`: the top-level key must
+  not travel to another provider. Give it its own `apiKeyEnv` (and `baseUrl`
+  for `openai-compatible`). Without `apiKeyEnv` it reads
+  `CRUCIBLE_JUDGE_KEY`, like any config.
+- **Only judge settings.** `verbosity`, `excerptChars` and `testDefaults`
+  are project-wide and are unknown fields inside a named config. To give a
+  group its own runs or redaction as well, put them beside `config` on its
+  `crucible.describe`.
+- **Errors.** A name that is neither `default` nor defined under `configs`
+  fails the test with a `config` error when it runs, before any run starts.
+  A `config` option that is not a non-empty string is a `usage` error when
+  the test is registered (a `config` error in `testDefaults`). Everything
+  inside `configs` is validated when the file is loaded, used or not; a
+  named config's key is needed only by tests that use it.
+- Each named config is a different judge. Check a model on a provider with
+  the conformance harness before you rely on it
+  ([judge models](judge-models.md#using-another-provider-or-model)), and
+  remember that the judged text of those tests goes to that provider.
+
 ## Validation and errors
 
 Every config problem throws a `CrucibleError` (exported from `crucible-ai`).
@@ -248,14 +392,18 @@ the first problem:
 | `baseUrl` set for a provider that does not take it (`openrouter`, `openai`), or missing for `openai-compatible` | `config` |
 | `model` missing, empty, whitespace only, or not a string | `config` |
 | `meta` present but not an object (`null`, an array, a string…) | `config` |
+| `retry` not an object, a member other than `attempts` and `jitter`, `attempts` not an integer from 1 to 10, or `jitter` not `true` or `false` | `config` |
+| `rateLimit` not an object, a member other than `maxConcurrency`, or `maxConcurrency` not an integer ≥ 1 | `config` |
+| `configs` not an object; a named config called `default` or with a blank name; a named config that is not an object, holds a key-like or unknown field, or, after taking what it leaves out from the top level, breaks any judge rule above | `config` |
 | `verbosity` not one of the three levels — checked even when `CRUCIBLE_VERBOSE` is set | `config` |
 | `CRUCIBLE_VERBOSE` set to anything other than the three levels (an empty value is ignored) | `usage` |
 | `CRUCIBLE_MODE` set to anything other than `measure`, or `CRUCIBLE_MEASURE_RUNS` not a whole number from 1 to 1000 (an empty value is ignored) | `usage` |
-| `testDefaults` not an object, an unknown key in it, or an invalid `runs`/`threshold`/`inferenceTimeout`/`testTimeout`/`strict`/`measure`/`redact` | `config` |
+| `testDefaults` not an object, an unknown key in it, or an invalid `runs`/`threshold`/`inferenceTimeout`/`testTimeout`/`strict`/`measure`/`redact`/`config` | `config` |
 | `excerptChars` not an integer ≥ 1 | `config` |
 | The key variable (`CRUCIBLE_JUDGE_KEY`, or the one `apiKeyEnv` names) missing or blank when a judge call is made — always for `openrouter` and `openai`; for `openai-compatible` only when `apiKeyEnv` is set | `config` |
 | The key variable holding a character no API key carries (inner whitespace, a control character, non-ASCII) when a judge call is made; the value is never echoed | `config` |
 | `meta` not JSON-serializable (for example a `BigInt` value) when a judge call is made | `usage` |
+| A test whose `config` names a config the file does not define, when the test runs | `config` |
 
 A `config` or `usage` error stops the whole test at once — other in-flight
 runs are cancelled — and is rethrown unchanged, so the test fails with the
@@ -267,7 +415,7 @@ is tolerated.
 | Variable | Read by | Meaning |
 | --- | --- | --- |
 | `CRUCIBLE_JUDGE_KEY` | every provider, on every judge call, unless `apiKeyEnv` names another variable | The judge provider's API key. Optional for `openai-compatible`. |
-| the variable `apiKeyEnv` names | every provider, on every judge call, in place of `CRUCIBLE_JUDGE_KEY` | The judge provider's API key. |
+| the variable `apiKeyEnv` names | every provider, on every judge call, in place of `CRUCIBLE_JUDGE_KEY` | The judge provider's API key. Each [named config](#named-configs) may name its own. |
 | `CRUCIBLE_VERBOSE` | config load | Overrides `verbosity` for one invocation: `default`, `full` or `debug`. Matched exactly (case-sensitive, no trimming). Empty means "not set". |
 | `CRUCIBLE_MODE` | config load | `measure` measures every Crucible test in the invocation instead of gating it ([measure mode](runs-and-threshold.md#measure-mode)). Matched exactly. Empty means "not set". |
 | `CRUCIBLE_MEASURE_RUNS` | config load | How many runs a measured test executes: digits only, 1 to 1000. Unset, a measured test executes its own `runs`. Empty means "not set". |
@@ -433,7 +581,7 @@ How provider failures are handled, per judge call, for every provider:
 
 | Failure | Class | What Crucible does |
 | --- | --- | --- |
-| HTTP 408 or 429, any 5xx, a network error | retryable | Retries up to 3 attempts in total with exponential backoff (250–500 ms before the second attempt, 500–1000 ms before the third). If all fail, the run is **errored** — an infrastructure problem, never counted as a semantic failure. |
+| HTTP 408 or 429, any 5xx, a network error | retryable | Retries up to 3 attempts in total with exponential backoff (250–500 ms before the second attempt, 500–1000 ms before the third), or after the response's `Retry-After` seconds when it sends them; [`retry`](#retry) changes the attempts and the jitter. If all fail, the run is **errored** — an infrastructure problem, never counted as a semantic failure. |
 | Any other HTTP 4xx (for example 401 bad key, 402 no credit, 400/404 unknown model) | fatal | Stops the whole test at once: other runs' judge calls are cancelled and the test fails as `ERRORED, not failed:` with advice to fix the provider setup. The same mistake would hit every run, so Crucible stops spending. |
 | A reply that is not valid `{ "verdict", "reasoning" }` JSON | non-fatal | Asks once more; a second bad reply makes the run errored. |
 | A reply attempt (including its retries) running past the inference timeout (30 s unless `inferenceTimeout` is set) | non-fatal | The run is errored; other runs carry on. This per-call limit sits inside the test timeout (30 s plus 1 s per extra run, 39 s for the default 10 runs, unless `testTimeout` is set), which caps everything and also stops the test. |
@@ -441,9 +589,10 @@ How provider failures are handled, per judge call, for every provider:
 An error embedded in a `200` response body (as OpenRouter does) with a
 numeric code is treated as that HTTP status; without one, it is retryable,
 like a reply with no completion text. All runs start together, so a test can
-have up to `runs` judge calls in flight at once — mind your provider's rate
-limits for large gates (a local server may also queue them one at a time;
-raise `inferenceTimeout` if calls time out).
+have up to `runs` judge calls in flight at once. For a provider with rate
+limits, cap them with [`rateLimit`](#ratelimit) and give rate-limited calls
+more attempts with [`retry`](#retry) (a local server may also queue calls
+one at a time; raise `inferenceTimeout` if calls time out).
 
 ## Choosing a judge model
 

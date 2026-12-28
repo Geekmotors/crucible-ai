@@ -19,7 +19,7 @@ using CrucibleAI;
 | --- | --- |
 | [`Crucible`](#crucible) | static entry point: the ambient run API, `Gate`, `UseJudge` |
 | [`CrucibleContext`](#cruciblecontext-1) | one run of a test: its facts and judge calls |
-| [`RunOptions`](#runoptions) | `Runs`, `Threshold`, `InferenceTimeout`, `TestTimeout`, `Strict`, `Measure`, `Redact` |
+| [`RunOptions`](#runoptions) | `Runs`, `Threshold`, `InferenceTimeout`, `TestTimeout`, `Strict`, `Measure`, `Redact`, `Config` |
 | [`CoherentOptions`](#coherentoptions-and-extractoptions), [`ExtractOptions`](#coherentoptions-and-extractoptions) | options of one judge call |
 | [`CrucibleException`](#crucibleexception), [`CrucibleErrorKind`](#crucibleexception) | usage, config and infrastructure errors |
 | [`CrucibleVerdictException`](#crucibleverdictexception), [`VerdictOutcome`](#crucibleverdictexception) | a test that did not pass |
@@ -84,6 +84,7 @@ public sealed class SupportBotTests(SupportBotFixture bot) : IClassFixture<Suppo
 | `Strict` | `bool` | Default strict mode of every `ExtractAsync` call. Built-in `false`. |
 | `Measure` | `bool` | Measure the test instead of gating it: it never fails on its pass rate and writes its pass rate, likely range and a suggested gate to standard output ([measure mode](../runs-and-threshold.md#measure-mode)). `CRUCIBLE_MODE=measure` measures every test; `CRUCIBLE_MEASURE_RUNS` sets the runs a measured test executes. Built-in `false`. |
 | `Redact` | `Redaction` | Keep the judged text out of everything Crucible prints for the test, the failure report and the debug trace included. `Redaction.Content` replaces the judged text, the facts, the judge prompt and the message of the exception a failed run threw; `Redaction.All` also replaces the judge's reasoning, raw reply and extracted values. A redacted failed test's `CrucibleVerdictException` has no `InnerException` ([redact](../configuration.md#redact)). Built-in `Redaction.None`. |
+| `Config` | `string` | The name of the judge config the test is judged with: `"default"` (the config file's top-level `provider` and `model`) or a name defined under `configs` in the config file, e.g. `[CrucibleFact(Config = "csam")]`. Every judge call of the test goes to that config's provider and model, with its own key, `meta`, `retry` and `rateLimit`, and the report's judge stamp names that provider and model. A name the config file does not define fails the test with a `config` error; an empty or blank name is a `usage` error ([Named configs](../configuration.md#named-configs)). Built-in `"default"`. |
 | `Sequential` | `bool` | Run one after another instead of all at once. Built-in `false`. |
 
 - **Resolution, nearest wins, one setting at a time.** Built-in default →
@@ -134,7 +135,7 @@ public sealed class SupportBotTests(SupportBotFixture bot) : IClassFixture<Suppo
 public sealed class BookingTests { ... }
 ```
 
-The same six properties as `[CrucibleFact]`, applied to every Crucible test
+The same properties as `[CrucibleFact]`, applied to every Crucible test
 of the class (inherited by derived classes and nested classes) or the
 assembly. It replaces TypeScript's `crucible.describe()` group settings. An
 `[assembly: Crucible(...)]` outside a `CrucibleAI.*` namespace needs
@@ -298,9 +299,22 @@ NUnit: a `[SetUpFixture]` with `[OneTimeSetUp]`; MSTest:
 - **The config file becomes optional.** Without one, the built-in defaults
   apply (`CRUCIBLE_VERBOSE` still works). With one, `testDefaults`,
   `verbosity` and `excerptChars` apply as usual and every field is still
-  validated, except `provider`, `model`, `baseUrl`, `apiKeyEnv` and `meta`:
-  they are ignored, and Crucible writes one warning to standard error naming
-  them. No judge key is read: authenticate the client yourself.
+  validated, except the top-level `provider`, `model`, `baseUrl`,
+  `apiKeyEnv`, `meta`, `retry` and `rateLimit`: they do not apply to the
+  client, and Crucible writes one warning to standard error naming them. No
+  judge key is read: authenticate the client yourself. The client is retried
+  twice and its calls are not capped, whatever `retry` and `rateLimit` say.
+- **The client is the `default` config; named configs still work.** A test
+  without `Config`, or with `Config = "default"`, is judged by the client. A
+  test that names a config defined under `configs` is judged by that
+  config's provider over HTTP, exactly as without `UseJudge`: its key comes
+  from `apiKeyEnv` or `CRUCIBLE_JUDGE_KEY`, and its `meta`, `retry` and
+  `rateLimit` apply. A named config still inherits what it leaves out from
+  the top level, so with a client as the judge either give each named config
+  its own `provider` and `model`, or keep them at the top level (where they
+  only fill in named configs). A named config left without a provider or a
+  model is a `config` error
+  ([Named configs](../configuration.md#named-configs)).
 - **What is sent.** Each judge call sends two messages, `ChatRole.System`
   (the [judge instructions](../instruction-schema.md)) and `ChatRole.User`
   (the payload), with a fresh copy of `options` (or `null`). Choose the
@@ -393,6 +407,7 @@ public sealed record RunOptions
     public bool? Strict { get; init; }
     public bool? Measure { get; init; }
     public Redaction? Redact { get; init; }
+    public string? Config { get; init; }
 }
 ```
 
@@ -476,3 +491,19 @@ A missing file is a `config` error that names the folder searched, unless a
 judge was set with [`Crucible.UseJudge`](#crucibleusejudge). The judge key is
 read from `CRUCIBLE_JUDGE_KEY` (or the variable `apiKeyEnv` names), never
 from the file.
+
+`retry` sets how often a failed judge request is tried (`attempts`, 1 to 10,
+default 3) and whether the waits between tries are randomised (`jitter`,
+default `true`); a `Retry-After` header of whole seconds on the failed
+response replaces the wait ([retry](../configuration.md#retry)).
+`rateLimit.maxConcurrency` caps the judge calls in flight to one config's
+endpoint; time a call waits for a free place does not count against
+`InferenceTimeout`, but `TestTimeout` still covers it
+([rateLimit](../configuration.md#ratelimit)). `configs` defines more judges
+beside the top-level one; a test picks one with `Config`
+([Named configs](../configuration.md#named-configs)):
+
+```csharp
+[Crucible(Config = "csam")]
+public sealed class ContentFilterTests { ... }
+```

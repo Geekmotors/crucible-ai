@@ -69,6 +69,7 @@ test.
 | `strict` | the enclosing `crucible.describe`, else `testDefaults.strict`, else `false` | `true` or `false` | How [`crucible.extract()`](typescript/api.md#crucibleextract) treats a hedged reply: `false` (lenient) takes the value it leans to ("probably two" → `2`), `true` makes any hedge `null`. A call's own `{ strict }` wins over it |
 | `measure` | the enclosing `crucible.describe`, else `testDefaults.measure`, else `false`; `CRUCIBLE_MODE=measure` makes it `true` for every test | `true` or `false` | Report the test's pass rate and a suggested gate instead of gating it ([Measure mode](#measure-mode)) |
 | `redact` | the enclosing `crucible.describe`, else `testDefaults.redact`, else `'none'` | `'none'`, `'content'` or `'all'` | What Crucible leaves out of the test's reports and debug trace: `'content'` replaces the judged text, the facts, the judge prompt and the message of the error a failed run threw; `'all'` also replaces the judge's reasoning, raw reply and extracted values ([redact](configuration.md#redact)) |
+| `config` | the enclosing `crucible.describe`, else `testDefaults.config`, else `'default'` | `'default'` or a name defined under `configs` in the config file | Which judge config judges the test: its provider, model, key, `meta`, `retry` and `rateLimit` ([named configs](configuration.md#named-configs)) |
 
 With `runs` and `threshold` omitted and no [project-wide defaults](#project-wide-defaults-testdefaults)
 the test is a reliability gate: 10 runs, and at least 9 must pass. Each run
@@ -98,10 +99,14 @@ kind `usage`:
   `null`) — never coerced
 - `redact` that is not exactly `'none'`, `'content'` or `'all'` (`'ALL'`,
   `true`, `null`)
+- `config` that is not a non-empty string (`''`, `1`, `null`, an inline
+  object). A name the config file does not define is not caught here but
+  when the test runs, as a `config` error: the file is not read at
+  registration
 - a trailing `timeout` argument that breaks the same rule, or a trailing
   `timeout` together with a `testTimeout` option
 - any option key other than `runs`, `threshold`, `inferenceTimeout`,
-  `testTimeout`, `strict`, `measure` and `redact`
+  `testTimeout`, `strict`, `measure`, `redact` and `config`
 - options that are not an object (including `null` or an array), a missing
   body, or two bodies
 
@@ -128,7 +133,7 @@ Each option is resolved **per field**, in this order:
 3. the value in `testDefaults`
 4. the built-in default (`runs: 10`, `threshold: 0.9`, `inferenceTimeout:
    30000`, `testTimeout: 30000 + 1000 × (runs − 1)`, `strict: false`,
-   `redact: 'none'`)
+   `redact: 'none'`, `config: 'default'`)
 
 So with the config above:
 
@@ -226,8 +231,9 @@ made:
   2147483647
 - `strict` that is not `true` or `false`
 - `redact` that is not `"none"`, `"content"` or `"all"`
+- `config` that is not a non-empty string
 - any key other than `runs`, `threshold`, `inferenceTimeout`, `testTimeout`,
-  `strict`, `measure` and `redact` inside `testDefaults`
+  `strict`, `measure`, `redact` and `config` inside `testDefaults`
 - `testDefaults` that is not an object (`null`, an array, a number)
 
 Defaults are resolved when a test **executes**, not when Jest collects the
@@ -841,7 +847,8 @@ judge calls = (coherent() + extract() calls) per run × runs   (plus any retries
   with backoff, and a reply that is not the expected judge JSON is asked for once
   more.
 - All runs start together, so a test can have up to `runs` judge calls in
-  flight at once — mind your provider's rate limits.
+  flight at once — mind your provider's rate limits, or cap the calls with
+  [`rateLimit`](configuration.md#ratelimit).
 - No judge traffic happens outside test execution.
 
 With no options and no `testDefaults`, a test is 10 runs: 10 executions of

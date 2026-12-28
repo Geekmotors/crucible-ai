@@ -340,7 +340,8 @@ sends: the judge still receives everything.
 ## Runs spend in parallel
 
 All runs start together, so a `runs: 50` test can have 50 judge calls in
-flight — check your provider's rate limits and credit. A local model server
+flight — check your provider's rate limits and credit, and cap the calls in
+flight with [`rateLimit`](configuration.md#ratelimit) where the endpoint needs it. A local model server
 may process them one at a time, so large gates can hit the inference timeout. Every run executes in
 full even after enough runs have passed. When a test stops early (a fatal
 provider error or the deadline), Crucible cancels its own in-flight judge
