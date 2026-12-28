@@ -10,6 +10,7 @@ class RunOptionsValidator {
     'strict',
     'measure',
     'redact',
+    'config',
   ]);
 
   violation(candidate: unknown, subject: string): string | undefined {
@@ -42,7 +43,14 @@ class RunOptionsValidator {
     if (opts.redact !== undefined && !this.isRedactLevel(opts.redact)) {
       return `"redact" in ${subject} must be one of ${REDACT_LEVELS.join(', ')}; received ${String(opts.redact)}.`;
     }
+    if (opts.config !== undefined && !this.isConfigName(opts.config)) {
+      return `"config" in ${subject} must be the name of a config, a non-empty string.`;
+    }
     return undefined;
+  }
+
+  private isConfigName(name: unknown): boolean {
+    return typeof name === 'string' && name.trim().length > 0;
   }
 
   private isRedactLevel(level: unknown): boolean {

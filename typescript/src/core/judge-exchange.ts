@@ -1,6 +1,8 @@
 import type { Completion, CompletionRequest, ProviderAdapter } from '../providers/types.js';
+import { ConcurrencyLimiter } from './concurrency-limiter.js';
 import { CrucibleError } from './errors.js';
 import { JsoncReader } from './jsonc-reader.util.js';
+import type { RetrySettings } from './judge-limits.js';
 import { RetryingCompleter } from './retry.js';
 import { RunScope, runScope } from './state.js';
 import { TraceReporter } from './trace-reporter.js';
@@ -9,12 +11,20 @@ type CompletionTarget = {
   readonly adapter: ProviderAdapter;
   readonly model: string;
   readonly meta?: Readonly<Record<string, unknown>>;
+  readonly retry?: RetrySettings;
+  readonly limiter?: ConcurrencyLimiter;
 };
 
 type CompletionTargetSupplier = () => CompletionTarget;
 type SchemaTextSupplier = () => string;
 type Deadline = (ms: number) => AbortSignal;
 type ReplyReader<T> = (reply: unknown) => T | undefined;
+
+type JudgeChannel = {
+  readonly adapter: ProviderAdapter;
+  readonly retry?: RetrySettings;
+  readonly limiter: ConcurrencyLimiter;
+};
 
 type JudgeQuestion<T> = {
   readonly system: string;
@@ -26,6 +36,7 @@ type JudgeQuestion<T> = {
 class JudgeExchange {
   private static readonly MAX_REPLY_ATTEMPTS = 2;
   private static readonly REPLY_READER = new JsoncReader({ comments: false });
+  private static readonly UNCAPPED = new ConcurrencyLimiter();
 
   private static timeoutDeadline(ms: number): AbortSignal {
     return AbortSignal.timeout(ms);
@@ -40,7 +51,7 @@ class JudgeExchange {
   ) {}
 
   async ask<T>(question: JudgeQuestion<T>): Promise<T> {
-    const { adapter, model, meta } = this.target();
+    const { adapter, model, meta, retry, limiter } = this.target();
     const request: CompletionRequest = {
       model,
       system: question.system,
@@ -56,10 +67,16 @@ class JudgeExchange {
         return adapter.complete(req, signal);
       },
       classifyFailure: (error) => adapter.classifyFailure(error),
+      retryAfterMs: (error) => adapter.retryAfterMs?.(error),
+    };
+    const channel: JudgeChannel = {
+      adapter: counted,
+      retry,
+      limiter: limiter ?? JudgeExchange.UNCAPPED,
     };
     const runSignal = this.scope.abortSignal();
     try {
-      return await this.answered(counted, request, runSignal, question);
+      return await this.answered(channel, request, runSignal, question);
     } catch (cause) {
       this.trace.judgeRecorded(this.scope.recordError({ cause, attempts }));
       throw cause;
@@ -67,14 +84,17 @@ class JudgeExchange {
   }
 
   private async answered<T>(
-    adapter: ProviderAdapter,
+    channel: JudgeChannel,
     request: CompletionRequest,
     runSignal: AbortSignal,
     question: JudgeQuestion<T>,
   ): Promise<T> {
     let lastFailure: CrucibleError | undefined;
     for (let attempt = 1; attempt <= JudgeExchange.MAX_REPLY_ATTEMPTS; attempt += 1) {
-      const { reply, usage } = await this.completeBeforeDeadline(adapter, request, runSignal);
+      const { reply, usage } = await channel.limiter.run(
+        () => this.completeBeforeDeadline(channel, request, runSignal),
+        runSignal,
+      );
       this.scope.recordUsage(usage);
       try {
         return this.parsed(reply, question);
@@ -87,7 +107,7 @@ class JudgeExchange {
   }
 
   private async completeBeforeDeadline(
-    adapter: ProviderAdapter,
+    channel: JudgeChannel,
     request: CompletionRequest,
     runSignal: AbortSignal,
   ): Promise<Completion> {
@@ -95,9 +115,10 @@ class JudgeExchange {
     const deadline = this.deadline(timeoutMs);
     try {
       return await this.completer.complete(
-        adapter,
+        channel.adapter,
         request,
         AbortSignal.any([runSignal, deadline]),
+        channel.retry,
       );
     } catch (failure) {
       if (deadline.aborted && !runSignal.aborted) {

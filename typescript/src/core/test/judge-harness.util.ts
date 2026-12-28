@@ -1,6 +1,9 @@
 import type { ProviderAdapter } from '../../providers/types.js';
 import { TestModel } from '../../providers/test/test-model.enum.js';
+import { ConcurrencyLimiter } from '../concurrency-limiter.js';
 import { Judge } from '../judge.js';
+import { ConcurrencyCap } from './concurrency-cap.enum.js';
+import { Settle } from './settle.util.js';
 import { JudgeExchange } from '../judge-exchange.js';
 import type { Deadline } from '../judge-exchange.js';
 import { RetryingCompleter } from '../retry.js';
@@ -30,10 +33,11 @@ class JudgeHarness {
     scope: RunScope,
     deadline?: Deadline,
     trace: TraceReporter = new TraceReporter(),
+    limiter?: ConcurrencyLimiter,
   ): JudgeExchange {
     return new JudgeExchange(
       new RetryingCompleter(trace, new SleepRecorder().sleep),
-      () => ({ adapter, model: TestModel.Generic }),
+      () => ({ adapter, model: TestModel.Generic, limiter }),
       scope,
       trace,
       deadline,
@@ -72,6 +76,39 @@ class JudgeHarness {
       inferenceTimeout,
     );
     await adapter.started;
+    timer.advance(CustomTimeout.SlowReply);
+    return pending;
+  }
+
+  static async queuedVerdicts(): Promise<boolean[]> {
+    const timer = new ManualTimer();
+    const scope = new RunScope();
+    const adapter = new DelayedReplyAdapter(timer, CustomTimeout.SlowReply, VerdictReply.Coherent);
+    const judge = new Judge(
+      JudgeHarness.schemaText,
+      JudgeHarness.exchange(
+        adapter,
+        scope,
+        new TimedDeadline(timer).signal,
+        undefined,
+        new ConcurrencyLimiter(ConcurrencyCap.One),
+      ),
+      scope,
+      new TraceReporter(),
+    );
+    const pending = scope.enterRun(
+      () =>
+        Promise.all([
+          judge.judgeCoherent('the response', 'the claim'),
+          judge.judgeCoherent('the response', 'the claim'),
+        ]),
+      undefined,
+      undefined,
+      CustomTimeout.Long,
+    );
+    await adapter.started;
+    timer.advance(CustomTimeout.SlowReply);
+    await Settle.pending();
     timer.advance(CustomTimeout.SlowReply);
     return pending;
   }

@@ -12,8 +12,9 @@ internal sealed class ProviderHarness
         [JudgeSettings.KeyVariable] = JudgeSettings.Key,
     };
 
-    public ProviderHarness(string configText, IReadOnlyDictionary<string, string>? variables = null)
+    public ProviderHarness(string configText, IReadOnlyDictionary<string, string>? variables = null, IRetryBackoff? backoff = null)
     {
+        Backoff = backoff ?? new ImmediateBackoff();
         Environment = new FakeEnvironment(variables ?? DefaultKey);
         Config = Load(configText, Environment);
     }
@@ -24,8 +25,10 @@ internal sealed class ProviderHarness
 
     public RecordingWarningSink Warnings { get; } = new();
 
+    public IRetryBackoff Backoff { get; }
+
     public ChatCompletionsClient Client(params Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>>[] answers) =>
-        new(Config, new HttpClient(new ScriptedHandler(answers)), Environment, new ImmediateBackoff(), Warnings);
+        new(Config.Judge, new HttpClient(new ScriptedHandler(answers)), Environment, Backoff, Warnings);
 
     public static JudgeConfig Load(string configText, IEnvironment environment)
     {

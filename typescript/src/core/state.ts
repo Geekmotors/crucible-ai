@@ -48,6 +48,7 @@ type RunStore = {
   readonly inferenceTimeout: number;
   readonly strict: boolean;
   readonly redact: RedactLevel;
+  readonly config?: string;
   seq: number;
 };
 
@@ -62,6 +63,7 @@ class RunScope {
     inferenceTimeout: number = TimeBudget.INFERENCE_MS,
     strict: boolean = false,
     redact: RedactLevel = 'none',
+    config?: string,
   ): T {
     return this.storage.run(
       {
@@ -71,6 +73,7 @@ class RunScope {
         inferenceTimeout,
         strict,
         redact,
+        config,
         seq: 0,
       },
       body,
@@ -103,6 +106,10 @@ class RunScope {
 
   redact(): RedactLevel {
     return this.storage.getStore()?.redact ?? 'none';
+  }
+
+  config(): string | undefined {
+    return this.store().config;
   }
 
   appendState(entries: unknown): void {

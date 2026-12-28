@@ -269,12 +269,14 @@ it.
 | `test`         | the test's own options (`crucible.it` / `crucible.gate`)                                                                                    |
 | `call`         | the options of one `crucible.extract` call inside the test. It holds `strict` at most; no other key appears. When `call` is present, the output's `strict` is that call's mode. |
 | `invocation`   | what the invocation set, as `config` / `load` returns it: `mode` (`"measure"`) and `measureRuns` (an integer from 1 to 1000), both optional |
+| `configs`      | the names the config file defines under `configs` (default none); `default` is never listed and always defined                              |
 
 Every layer in the input is valid (validity is the `validate` operation's
 job).
 
 **Output.** `{ "runs", "threshold", "inferenceTimeout", "testTimeout", "strict", "redact", "measure" }`,
-plus `"measureRuns"` when `measure` is `true`.
+plus `"measureRuns"` when `measure` is `true`, plus `"config"` when a layer
+names one.
 
 **Rules.**
 
@@ -304,6 +306,13 @@ plus `"measureRuns"` when `measure` is `true`.
    declared value and `formula`, so measuring more runs never trips a timeout
    sized for the gate. A test that is not measured ignores
    `invocation.measureRuns` and has no `measureRuns` in the output.
+7. `config` resolves like the other fields and has no built-in: with no
+   layer naming one the output has no `config` and the test is judged with
+   the default config (the config file's top-level judge). The resolved
+   name, when there is one, must be exactly `default` or one of `configs`
+   (compared as written: case-sensitive, not trimmed); otherwise error kind
+   `config`. Only the resolved name is looked up: an unknown name a nearer
+   layer replaces is no error. `default` is kept as `"config": "default"`.
 
 ### `run-options` / `validate`
 
@@ -328,7 +337,7 @@ Each of these is an error:
   boolean). For `test` and `group`, an unset value (`$special: undefined`) is
   an error too.
 - a key other than `runs`, `threshold`, `inferenceTimeout`, `testTimeout`,
-  `strict`, `measure`, `redact`, even when its value is unset
+  `strict`, `measure`, `redact`, `config`, even when its value is unset
 - `runs` that is not an integer ≥ 1 (`null`, strings, fractions, `NaN`, ±∞
   included)
 - `threshold` that is not a number in (0, 1]
@@ -336,6 +345,9 @@ Each of these is an error:
   2147483647
 - `strict` or `measure` that is not `true` or `false`
 - `redact` that is not exactly `"none"`, `"content"` or `"all"`
+- `config` that is not a string, or is empty after ECMAScript `trim` (see
+  Text rules). Whether the name is defined is not checked here: that is
+  rule 7 of `resolve`, which needs the loaded config.
 
 "Integer" means a number with no fractional part. A boolean is never a
 number: `runs: true` is an error even where a language treats `true` as 1.
@@ -1026,9 +1038,11 @@ a file that does not exist. `env` holds the environment variables that are
 set (default none); only `CRUCIBLE_VERBOSE`, `CRUCIBLE_MODE` and
 `CRUCIBLE_MEASURE_RUNS` matter here.
 
-**Output.** `{ "provider", "model", "meta"?, "verbosity", "testDefaults", "excerptChars", "mode"?, "measureRuns"? }`:
-the provider's name, the model as written, `meta` only when the file sets it,
-the effective verbosity, the `testDefaults` object (`{}` when absent),
+**Output.** `{ "provider", "model", "meta"?, "retry"?, "rateLimit"?, "configs"?, "verbosity", "testDefaults", "excerptChars", "mode"?, "measureRuns"? }`:
+the provider's name, the model as written, `meta`, `retry` and `rateLimit`
+only when the file sets them (as written), `configs` only when the file sets
+it (one `{ "provider", "model", "meta"?, "retry"?, "rateLimit"? }` per name,
+each **after inheritance**, rule 14), the effective verbosity, the `testDefaults` object (`{}` when absent),
 `excerptChars` (500 when absent), and `mode` and `measureRuns` only when
 their variables set them. `mode` and `measureRuns` are the `invocation` of
 `run-options` / `resolve`.
@@ -1054,7 +1068,7 @@ between those two kinds, and is pinned by the `precedence-*` cases.
    names are checked; `meta` is passed through unchecked.)
 5. **Unknown fields.** Every top-level field must be one of `provider`,
    `model`, `meta`, `verbosity`, `testDefaults`, `excerptChars`, `baseUrl`,
-   `apiKeyEnv` or `$schema`, compared case-sensitively, whatever its value
+   `apiKeyEnv`, `retry`, `rateLimit`, `configs` or `$schema`, compared case-sensitively, whatever its value
    (null included). `$schema` is ignored, whatever its value. An unknown
    field's value is never echoed (its name may be).
 6. **`provider`**: a string that is not empty after ECMAScript `trim` (see
@@ -1085,21 +1099,50 @@ between those two kinds, and is pinned by the `precedence-*` cases.
 10. **`model`**: a string that is not empty after ECMAScript `trim`. It is kept
     exactly as written, surrounding white space included.
 11. **`meta`** (optional): a JSON object (not null or an array), kept as is.
-12. **`verbosity`** (optional): exactly `default`, `full` or `debug`.
-13. **`CRUCIBLE_VERBOSE`**: when set and not empty, it must be exactly
+12. **`retry`** (optional): a JSON object with no member other than
+    `attempts` and `jitter`. `attempts` (optional) is a number with no
+    fractional part from 1 to 10 (`4.0` is 4); `jitter` (optional) is `true`
+    or `false`. Kept as written; an empty object is valid.
+13. **`rateLimit`** (optional): a JSON object with no member other than
+    `maxConcurrency`, a number with no fractional part, at least 1. Kept as
+    written; an empty object is valid (no cap).
+14. **`configs`** (optional): a JSON object (not null or an array; an empty
+    one is valid). Each member is one named config:
+    - its name must not be empty after ECMAScript `trim` and must not be
+      exactly `default` (any other spelling, `Default` included, is an
+      ordinary name);
+    - its value must be a JSON object. Rule 4 applies to its fields (a
+      key-like name is an error and its value is never echoed), and every
+      field must be one of `provider`, `model`, `baseUrl`, `apiKeyEnv`,
+      `meta`, `retry`, `rateLimit`;
+    - **inheritance**: a field the named config does not have comes from
+      the top level, when the top level has it: `provider`, `model`, `meta`
+      (whole, never merged), `retry` and `rateLimit`; `baseUrl` and
+      `apiKeyEnv` come from the top level only when the named config has no
+      `provider` field of its own (they belong to the endpoint the top-level
+      provider names). When both the top level and the named config have
+      `retry` (or `rateLimit`) and both are objects, the members are merged,
+      the named config's winning. A field set to `null` is the config's own
+      (an error by its rule), never an inherited value;
+    - the result is checked by rules 6 to 13, as a top-level judge is (so a
+      named `openai-compatible` config with its own `provider` needs its own
+      `baseUrl`, and an inherited `openrouter` rejects a `baseUrl`).
+    The top-level judge (rules 6 to 13) is checked before any named config.
+15. **`verbosity`** (optional): exactly `default`, `full` or `debug`.
+16. **`CRUCIBLE_VERBOSE`**: when set and not empty, it must be exactly
     `default`, `full` or `debug` (not trimmed) and replaces the configured
     verbosity; otherwise error kind `usage`. An empty value is ignored. It is
     checked after the configured verbosity, so an invalid configured value
     fails as `config` even beside a valid override.
-14. **`testDefaults`** (optional): as `run-options` / `validate` with source
+17. **`testDefaults`** (optional): as `run-options` / `validate` with source
     `config`.
-15. **`excerptChars`** (optional): a number with no fractional part, at least
+18. **`excerptChars`** (optional): a number with no fractional part, at least
     1 (`2.0` is 2; a string, boolean or null is an error). A port accepts
     integers up to at least 2147483647; behaviour above 2^53 is unspecified.
-16. **`CRUCIBLE_MODE`**: when set and not empty, it must be exactly `measure`
+19. **`CRUCIBLE_MODE`**: when set and not empty, it must be exactly `measure`
     (not trimmed, case-sensitive); otherwise error kind `usage`. An empty
     value is ignored.
-17. **`CRUCIBLE_MEASURE_RUNS`**: when set and not empty, it must be decimal
+20. **`CRUCIBLE_MEASURE_RUNS`**: when set and not empty, it must be decimal
     digits `0`–`9` only, with no leading zero (no sign, point, space or
     exponent), from 1 to 1000; otherwise error kind `usage`. An empty value
     is ignored. It is returned without `CRUCIBLE_MODE` too: it applies to
@@ -1116,8 +1159,11 @@ request is built (`provider` / `request`).
 
 Builds the HTTP request of one judge call.
 
-**Input.** `{ "config": <object>, "env"?: { <name>: <string> }, "system": <string>, "prompt": <string> }`:
-`config` is the content of the config file (the runner writes it as the
+**Input.** `{ "config": <object>, "use"?: <string>, "env"?: { <name>: <string> }, "system": <string>, "prompt": <string> }`:
+`use` is the resolved `config` run option of the test making the call
+(absent: the default config); the request is built from that config after
+inheritance (`config` / `load` rule 14), and a name that is neither
+`default` nor defined is error kind `config`. `config` is the content of the config file (the runner writes it as the
 text of `crucible.config.json`, the only file, and loads it with `config` /
 `load` and the same `env`, so a config that fails there fails here with the
 same error before any request), `env` the environment (default none), `system` the system
@@ -1220,12 +1266,41 @@ rest are never fetched. The rules are the same for every provider.
    body): retrying only burns time and money. Everything else may succeed on
    the next attempt.
 3. A network failure is retryable.
-4. **Attempts.** A call makes at most 3 attempts. A retryable failure is
-   retried while attempts remain; a success ends the call with its reply.
-   A fatal failure ends the call at once: error `infra`, `retryable: false`.
-   A third retryable failure ends it: error `infra`, `retryable: true` (the
-   test reports the run as errored, not failed). The wait between attempts
-   is timing, not part of this operation.
+4. **Attempts.** A call makes at most `retry.attempts` attempts of the
+   config it uses, 3 when unset (every case here uses 3). A retryable
+   failure is retried while attempts remain; a success ends the call with
+   its reply. A fatal failure ends the call at once: error `infra`,
+   `retryable: false`. A retryable failure on the last attempt ends it:
+   error `infra`, `retryable: true` (the test reports the run as errored,
+   not failed). The wait between attempts is timing, not part of this
+   operation; its rule is under [Retries and rate limits](#retries-and-rate-limits).
+
+#### Retries and rate limits
+
+Not pinned by fixtures (timing), but every port follows the same rule, with
+`retry` and `rateLimit` of the config the call uses:
+
+- **Wait before the retry after failed attempt r** (r from 1):
+  `min(30000, 250 × 2^(r−1) × (1 + s))` ms, where `s` is a fresh random
+  number in [0, 1) when `retry.jitter` is `true` or unset, and exactly 1
+  when it is `false` (500, 1000, 2000, … ms).
+- **`Retry-After`.** When the failed attempt was an HTTP response carrying a
+  `Retry-After` header whose value, trimmed, is 1 to 9 decimal digits, the
+  wait is that many seconds instead (not capped at 30000 ms). Any other
+  value (an HTTP date, a fraction, a sign) is ignored. An error embedded in
+  a 2xx body has no header to honour.
+- The wait ends early when the call is cancelled or its inference timeout
+  passes; no further attempt is made.
+- **`rateLimit.maxConcurrency`.** Each config, the default and every named
+  one, has its own cap (a named config that inherits `rateLimit` still gets
+  its own). A reply attempt (rule 4's attempts and their waits) holds one
+  slot of its config's cap from before its first HTTP request until it
+  ends; beyond the cap, reply attempts wait in arrival order. Time spent
+  waiting for a slot is **not** part of the inference timeout, which starts
+  when the slot is taken; the test deadline still bounds it. A call
+  cancelled while waiting never sends a request and gives its place to the
+  next. The cap holds per process: test runners that use several worker
+  processes multiply it.
 
 ### `provider` / `usage`
 

@@ -14,4 +14,8 @@ internal static class SampleValues
     public const int InvalidRuns = 0;
     public const int BuiltInRuns = 10;
     public const double BuiltInThreshold = 0.9;
+    public const string ClassConfig = "class-config";
+    public const string MethodConfig = "method-config";
+    public const string BlankConfig = " ";
+    public static readonly string[] DefinedConfigs = [ClassConfig, MethodConfig];
 }

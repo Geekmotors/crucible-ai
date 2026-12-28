@@ -116,7 +116,7 @@ class Reporter {
       headline,
       ...breakdown,
       ...this.runSections(results, undefined),
-      ...this.stampSection(results),
+      ...this.stampSection(results, options.config),
     ].join('\n\n');
   }
 
@@ -135,11 +135,15 @@ class Reporter {
   ): string {
     const results = this.redactor.results(recorded, options.redact ?? 'none');
     const top = this.isSmoke(options.runs) ? headline : `${headline}\n${this.countsLine(results)}`;
-    return [top, ...this.runSections(results, fatal), ...this.stampSection(results)].join('\n\n');
+    return [
+      top,
+      ...this.runSections(results, fatal),
+      ...this.stampSection(results, options.config),
+    ].join('\n\n');
   }
 
-  private stampSection(results: readonly RunResult[]): string[] {
-    const stamp = this.buildableStamp();
+  private stampSection(results: readonly RunResult[], config?: string): string[] {
+    const stamp = this.buildableStamp(config);
     if (stamp === undefined) {
       return [];
     }
@@ -152,9 +156,9 @@ class Reporter {
     ];
   }
 
-  private buildableStamp(): JudgeStamp | undefined {
+  private buildableStamp(config?: string): JudgeStamp | undefined {
     try {
-      return this.stamp();
+      return this.stamp(config);
     } catch {
       return undefined;
     }

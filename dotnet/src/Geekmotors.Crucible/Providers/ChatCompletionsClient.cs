@@ -5,10 +5,9 @@ using CrucibleAI.Tracing;
 
 namespace CrucibleAI.Providers;
 
-internal sealed class ChatCompletionsClient(JudgeConfig config, HttpClient http, IEnvironment environment, IRetryBackoff backoff, IWarningSink warnings)
+internal sealed class ChatCompletionsClient(JudgeTarget config, HttpClient http, IEnvironment environment, IRetryBackoff backoff, IWarningSink warnings)
     : IJudgeClient
 {
-    private const int MaxAttempts = 3;
     private const string JsonMediaType = "application/json";
     private const string AuthorizationHeader = "Authorization";
 
@@ -23,7 +22,10 @@ internal sealed class ChatCompletionsClient(JudgeConfig config, HttpClient http,
     private readonly PlainHttpRule _plainHttp = new();
     private int _warnedPlainHttp;
 
-    public ChatCompletionsClient(JudgeConfig config)
+    private readonly int _attempts = config.Retry?.Attempts ?? RetrySettings.DefaultAttempts;
+    private readonly bool _jittered = config.Retry?.Jitter ?? true;
+
+    public ChatCompletionsClient(JudgeTarget config)
         : this(config, SharedHttp, new ProcessEnvironment(), new ExponentialBackoff(), new StandardErrorWarningSink())
     {
     }
@@ -34,7 +36,7 @@ internal sealed class ChatCompletionsClient(JudgeConfig config, HttpClient http,
         var body = ChatRequestBody.Serialize(config.Model, config.Meta, request);
         WarnIfKeyTravelsInPlainText(key);
         Exception? lastFailure = null;
-        for (var attempt = 1; attempt <= MaxAttempts; attempt++)
+        for (var attempt = 1; attempt <= _attempts; attempt++)
         {
             cancellation.ThrowIfCancellationRequested();
             observer.Observe(new ProviderRequestEvent(_endpoint.Name, config.Model, request.System, config.Meta, request.Prompt, attempt));
@@ -61,17 +63,17 @@ internal sealed class ChatCompletionsClient(JudgeConfig config, HttpClient http,
             catch (Exception failure) when (IsAttemptFailure(failure) && failure is not OperationCanceledException)
             {
                 lastFailure = failure;
-                if (attempt == MaxAttempts)
+                if (attempt == _attempts)
                 {
                     observer.Observe(Failure(attempt, failure, ProviderFailureNext.Exhausted));
                     break;
                 }
-                var delay = backoff.Delay(attempt);
+                var delay = (failure as ProviderAttemptException)?.RetryAfter ?? backoff.Delay(attempt, _jittered);
                 observer.Observe(Failure(attempt, failure, ProviderFailureNext.Retry, delay.TotalMilliseconds));
                 await backoff.WaitAsync(delay, cancellation).ConfigureAwait(false);
             }
         }
-        throw CrucibleException.Infra($"The \"{_endpoint.Name}\" judge kept failing after {MaxAttempts} attempts.", true, lastFailure);
+        throw CrucibleException.Infra($"The \"{_endpoint.Name}\" judge kept failing after {_attempts.ToString(System.Globalization.CultureInfo.InvariantCulture)} attempt(s).", true, lastFailure);
     }
 
     private static bool IsAttemptFailure(Exception failure) =>

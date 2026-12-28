@@ -16,6 +16,8 @@ internal sealed class CrucibleSettings
 
     public Redaction? Redact { get; set; }
 
+    public string? Config { get; set; }
+
     public bool? Sequential { get; set; }
 
     public RunOptions Options => new()
@@ -27,5 +29,6 @@ internal sealed class CrucibleSettings
         Strict = Strict,
         Measure = Measure,
         Redact = Redact,
+        Config = Config,
     };
 }

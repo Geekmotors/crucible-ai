@@ -3,6 +3,7 @@ enum ChildProject {
   DebugTrace = 'debug-trace',
   OpenAiCompatible = 'openai-compatible',
   RedactedReport = 'redacted-report',
+  NamedConfig = 'named-config',
 }
 
 export { ChildProject };

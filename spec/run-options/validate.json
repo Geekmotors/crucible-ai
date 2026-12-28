@@ -1250,6 +1250,153 @@
       "description": "redact of null is a config error in config options.",
       "input": { "source": "config", "options": { "redact": null } },
       "expect": { "error": { "kind": "config" } }
+    },
+    {
+      "id": "run-options-validate-test-config-name",
+      "description": "A config name is valid test options.",
+      "input": { "source": "test", "options": { "config": "csam" } },
+      "expect": { "value": { "config": "csam" } }
+    },
+    {
+      "id": "run-options-validate-test-config-default",
+      "description": "The name default is valid test options.",
+      "input": { "source": "test", "options": { "config": "default" } },
+      "expect": { "value": { "config": "default" } }
+    },
+    {
+      "id": "run-options-validate-test-config-empty",
+      "description": "An empty config name is a usage error in test options.",
+      "input": { "source": "test", "options": { "config": "" } },
+      "expect": { "error": { "kind": "usage" } }
+    },
+    {
+      "id": "run-options-validate-test-config-blank",
+      "description": "A config name of white space only is a usage error in test options.",
+      "input": { "source": "test", "options": { "config": " \t" } },
+      "expect": { "error": { "kind": "usage" } }
+    },
+    {
+      "id": "run-options-validate-test-config-number",
+      "description": "A config that is a number is a usage error in test options.",
+      "input": { "source": "test", "options": { "config": 1 } },
+      "expect": { "error": { "kind": "usage" } }
+    },
+    {
+      "id": "run-options-validate-test-config-null",
+      "description": "A config of null is a usage error in test options.",
+      "input": { "source": "test", "options": { "config": null } },
+      "expect": { "error": { "kind": "usage" } }
+    },
+    {
+      "id": "run-options-validate-test-config-object",
+      "description": "A config written inline as an object is a usage error in test options: a config is selected by name.",
+      "input": {
+        "source": "test",
+        "options": { "config": { "provider": "openrouter", "model": "judge-model" } }
+      },
+      "expect": { "error": { "kind": "usage" } }
+    },
+    {
+      "id": "run-options-validate-group-config-name",
+      "description": "A config name is valid group options.",
+      "input": { "source": "group", "options": { "config": "csam" } },
+      "expect": { "value": { "config": "csam" } }
+    },
+    {
+      "id": "run-options-validate-group-config-default",
+      "description": "The name default is valid group options.",
+      "input": { "source": "group", "options": { "config": "default" } },
+      "expect": { "value": { "config": "default" } }
+    },
+    {
+      "id": "run-options-validate-group-config-empty",
+      "description": "An empty config name is a usage error in group options.",
+      "input": { "source": "group", "options": { "config": "" } },
+      "expect": { "error": { "kind": "usage" } }
+    },
+    {
+      "id": "run-options-validate-group-config-blank",
+      "description": "A config name of white space only is a usage error in group options.",
+      "input": { "source": "group", "options": { "config": " \t" } },
+      "expect": { "error": { "kind": "usage" } }
+    },
+    {
+      "id": "run-options-validate-group-config-number",
+      "description": "A config that is a number is a usage error in group options.",
+      "input": { "source": "group", "options": { "config": 1 } },
+      "expect": { "error": { "kind": "usage" } }
+    },
+    {
+      "id": "run-options-validate-group-config-null",
+      "description": "A config of null is a usage error in group options.",
+      "input": { "source": "group", "options": { "config": null } },
+      "expect": { "error": { "kind": "usage" } }
+    },
+    {
+      "id": "run-options-validate-group-config-object",
+      "description": "A config written inline as an object is a usage error in group options: a config is selected by name.",
+      "input": {
+        "source": "group",
+        "options": { "config": { "provider": "openrouter", "model": "judge-model" } }
+      },
+      "expect": { "error": { "kind": "usage" } }
+    },
+    {
+      "id": "run-options-validate-config-config-name",
+      "description": "A config name is valid config options.",
+      "input": { "source": "config", "options": { "config": "csam" } },
+      "expect": { "value": { "config": "csam" } }
+    },
+    {
+      "id": "run-options-validate-config-config-default",
+      "description": "The name default is valid config options.",
+      "input": { "source": "config", "options": { "config": "default" } },
+      "expect": { "value": { "config": "default" } }
+    },
+    {
+      "id": "run-options-validate-config-config-empty",
+      "description": "An empty config name is a config error in config options.",
+      "input": { "source": "config", "options": { "config": "" } },
+      "expect": { "error": { "kind": "config" } }
+    },
+    {
+      "id": "run-options-validate-config-config-blank",
+      "description": "A config name of white space only is a config error in config options.",
+      "input": { "source": "config", "options": { "config": " \t" } },
+      "expect": { "error": { "kind": "config" } }
+    },
+    {
+      "id": "run-options-validate-config-config-number",
+      "description": "A config that is a number is a config error in config options.",
+      "input": { "source": "config", "options": { "config": 1 } },
+      "expect": { "error": { "kind": "config" } }
+    },
+    {
+      "id": "run-options-validate-config-config-null",
+      "description": "A config of null is a config error in config options.",
+      "input": { "source": "config", "options": { "config": null } },
+      "expect": { "error": { "kind": "config" } }
+    },
+    {
+      "id": "run-options-validate-config-config-object",
+      "description": "A config written inline as an object is a config error in config options: a config is selected by name.",
+      "input": {
+        "source": "config",
+        "options": { "config": { "provider": "openrouter", "model": "judge-model" } }
+      },
+      "expect": { "error": { "kind": "config" } }
+    },
+    {
+      "id": "run-options-validate-test-config-unset",
+      "description": "A config set to undefined counts as missing.",
+      "input": { "source": "test", "options": { "config": { "$special": "undefined" } } },
+      "expect": { "value": {} }
+    },
+    {
+      "id": "run-options-validate-test-config-undefined-name",
+      "description": "Validation does not look the name up: a name no config file defines is valid here (resolve rejects it).",
+      "input": { "source": "test", "options": { "config": "not-defined-anywhere" } },
+      "expect": { "value": { "config": "not-defined-anywhere" } }
     }
   ]
 }

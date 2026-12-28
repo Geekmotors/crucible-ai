@@ -36,6 +36,39 @@ class RunnerHarness {
     return new Runner(scope, new Reporter(), () => defaults, new TraceReporter(), timer.arm);
   }
 
+  static configuredRunner(scope: RunScope, configs: string[]): Runner {
+    return new Runner(
+      scope,
+      new Reporter(),
+      () => ({}),
+      new TraceReporter(),
+      new ManualTimer().arm,
+      undefined,
+      undefined,
+      undefined,
+      () => configs,
+    );
+  }
+
+  static async configsSeen(configs: string[], opts: RunOptions): Promise<(string | undefined)[]> {
+    const scope = new RunScope();
+    const seen: (string | undefined)[] = [];
+    await RunnerHarness.configuredRunner(scope, configs).execute(() => {
+      seen.push(scope.config());
+    }, opts);
+    return seen;
+  }
+
+  static configRejection(configs: string[], opts: RunOptions): Promise<unknown> {
+    const scope = new RunScope();
+    return Capture.rejection(
+      RunnerHarness.configuredRunner(scope, configs).execute(
+        RunnerHarness.pass.bind(null, scope),
+        opts,
+      ),
+    );
+  }
+
   static startingRunner(onStart: () => void): Runner {
     return new Runner(
       new RunScope(),

@@ -18,7 +18,8 @@ internal sealed class EngineHarness
         string config = EngineTexts.Config,
         string? verbosity = null,
         ITraceOutput? output = null,
-        IReadOnlyDictionary<string, string>? invocation = null)
+        IReadOnlyDictionary<string, string>? invocation = null,
+        IJudgeClient? named = null)
     {
         var variables = new Dictionary<string, string>(StringComparer.Ordinal) { [JudgeSettings.KeyVariable] = JudgeSettings.Key };
         if (verbosity is not null)
@@ -32,7 +33,7 @@ internal sealed class EngineHarness
         var environment = new FakeEnvironment(variables);
         var judge = client ?? new PromptJudgeClient();
         var written = output ?? Output;
-        Engine = new GateEngine(() => new EngineSession(ProviderHarness.Load(config, environment), judge, Clock, written), Clock);
+        Engine = new GateEngine(() => new EngineSession(ProviderHarness.Load(config, environment), judge, Clock, written, _ => named ?? judge), Clock);
     }
 
     public ManualTimeProvider Clock { get; } = new();

@@ -39,6 +39,16 @@ class ChatAdapterHarness {
     );
   }
 
+  static async askedWait(retryAfter: string | undefined): Promise<number | undefined> {
+    const adapter = ChatAdapterHarness.adapter(FakeFetchBoundary.rateLimited(retryAfter));
+    try {
+      await ChatAdapterHarness.completion(adapter);
+    } catch (error) {
+      return adapter.retryAfterMs(error);
+    }
+    throw new Error('expected the rate-limited completion to reject');
+  }
+
   static async complete(adapter: ProviderAdapter): Promise<string> {
     return (await ChatAdapterHarness.completion(adapter)).reply;
   }

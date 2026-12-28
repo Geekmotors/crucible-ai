@@ -8,6 +8,7 @@ type RunOptions = {
   readonly strict?: boolean;
   readonly measure?: boolean;
   readonly redact?: RedactLevel;
+  readonly config?: string;
 };
 
 type Invocation = {
@@ -27,6 +28,7 @@ type ResolvedRunOptions = RunGate & {
   readonly redact: RedactLevel;
   readonly measure: boolean;
   readonly measureRuns?: number;
+  readonly config?: string;
 };
 
 export type { Invocation, ResolvedRunOptions, RunGate, RunOptions };

@@ -8,4 +8,5 @@ internal sealed record RunSettings(
     RunOptions TestDefaults,
     JsonObject TestDefaultsNode,
     int ExcerptChars,
-    Invocation Invocation);
+    Invocation Invocation,
+    IReadOnlyDictionary<string, JudgeTarget>? Configs = null);

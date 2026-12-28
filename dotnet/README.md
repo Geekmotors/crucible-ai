@@ -65,13 +65,33 @@ or keep both references at the same version. Release notes:
 
 `crucible.config.json` (or `crucible.config.jsonc`, comments allowed) holds the judge `provider` (`openrouter`,
 `openai` or `openai-compatible` with a `baseUrl`), the `model`, and optionally `meta` (extra request fields such as
-`temperature`), `apiKeyEnv`, `verbosity` (`default`, `full`, `debug`), `excerptChars` and `testDefaults` (default
-run options for every test). The fields are the same in every language:
+`temperature`), `apiKeyEnv`, `verbosity` (`default`, `full`, `debug`), `excerptChars`, `testDefaults` (default
+run options for every test), `retry` (`attempts` and `jitter` for failed judge requests), `rateLimit`
+(`maxConcurrency`, a cap on judge calls in flight) and `configs` (more judges beside the top-level one). The fields are the same in every language:
 [Configuration and providers](https://github.com/Geekmotors/crucible-ai/blob/main/docs/configuration.md).
 
 If the judged text must not reach a CI log, set `Redact = Redaction.Content` (or `Redaction.All`) on the test
 attribute, or `"redact"` in `testDefaults` for every test: reports and the debug trace then print placeholders instead
 ([redact](https://github.com/Geekmotors/crucible-ai/blob/main/docs/configuration.md#redact)).
+
+If some tests need another judge (another provider, model or key), define it under `configs` and name it with
+`Config` on the test attribute, the class or the assembly; it inherits what it does not set from the top level
+([Named configs](https://github.com/Geekmotors/crucible-ai/blob/main/docs/configuration.md#named-configs)):
+
+```jsonc
+{
+  "provider": "openai",
+  "model": "gpt-5-mini",
+  "configs": {
+    "csam": { "provider": "openrouter", "model": "openai/gpt-5-mini", "apiKeyEnv": "OPENROUTER_KEY" }
+  }
+}
+```
+
+```csharp
+[Crucible(Config = "csam")]
+public sealed class ContentFilterTests { ... }
+```
 
 Crucible reads it from the working directory the first time a Crucible test runs. xUnit runs tests with the build
 output folder as the working directory, so `Geekmotors.Crucible.Xunit` ships an MSBuild `build/` targets file that
@@ -92,6 +112,7 @@ leaves the old copy in `bin/` until a clean build.
 | `InferenceTimeout` | ms each judge reply may take | 30000 |
 | `TestTimeout` | ms Crucible gives all runs together | 30000 + 1000 × (Runs − 1) |
 | `Strict` | default strict mode of `ExtractAsync` | false |
+| `Config` | name of the judge config the test is judged with (`configs` in the config file) | "default" |
 | `Sequential` | run one after another instead of all at once | false |
 
 Every property is available on `[CrucibleFact]`, `[CrucibleTheory]` (methods) and `[Crucible]` (classes and the
@@ -203,7 +224,9 @@ public sealed class JudgeSetup
   instance is a `usage` error; the same instances again are a no-op. The judge is per process: xUnit v3 runs each
   test project as its own process, so set it up in every test project. Crucible never disposes the client.
 - The config file becomes optional. If present, `testDefaults`, `verbosity` and `excerptChars` still apply;
-  `provider`, `model`, `baseUrl`, `apiKeyEnv` and `meta` are ignored with one warning on standard error.
+  the top-level `provider`, `model`, `baseUrl`, `apiKeyEnv`, `meta`, `retry` and `rateLimit` do not apply to the
+  client and give one warning on standard error. The client is the `default` config: a test that names a config
+  defined under `configs` is still judged by that config's provider, with its own key.
 - Each judge call sends a system and a user message with a copy of your `ChatOptions`; choose the model and
   temperature there or in the client. The reply follows the same rules as a provider reply (strict JSON with trailing commas dropped,
   one re-ask, `InferenceTimeout`).

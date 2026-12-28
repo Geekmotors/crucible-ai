@@ -48,6 +48,66 @@ public sealed class ChatCompletionsClientTests
     }
 
     [Fact]
+    public async Task AFailingRequestIsRetriedUpToTheConfiguredAttempts()
+    {
+        var failure = HttpAnswers.Json(RetryTexts.ServerError, null);
+        var client = new ProviderHarness(RetryTexts.FiveAttemptsConfig).Client(failure, failure, failure, failure, HttpAnswers.Reply(JudgeSettings.Reply));
+
+        Assert.Equal(JudgeSettings.Reply, await client.CompleteAsync(ProviderHarness.Request, new QuietJudgeObserver(), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task WithOneAttemptAFailingRequestIsNotRetried()
+    {
+        var client = new ProviderHarness(RetryTexts.OneAttemptConfig)
+            .Client(HttpAnswers.Json(RetryTexts.ServerError, null), HttpAnswers.Reply(JudgeSettings.Reply));
+
+        var error = await Assert.ThrowsAsync<CrucibleException>(
+            () => client.CompleteAsync(ProviderHarness.Request, new QuietJudgeObserver(), CancellationToken.None));
+
+        Assert.Equal((CrucibleErrorKind.Infra, true), (error.Kind, error.Retryable));
+    }
+
+    [Fact]
+    public async Task WithoutJitterTheWaitsAreFixed()
+    {
+        var backoff = new RecordingBackoff();
+        var harness = new ProviderHarness(RetryTexts.NoJitterConfig, backoff: backoff);
+        var failure = HttpAnswers.Json(RetryTexts.ServerError, null);
+
+        await harness.Client(failure, failure, HttpAnswers.Reply(JudgeSettings.Reply))
+            .CompleteAsync(ProviderHarness.Request, new QuietJudgeObserver(), CancellationToken.None);
+
+        Assert.Equal([RetryTexts.FirstFixedWait, RetryTexts.SecondFixedWait], backoff.Waits);
+    }
+
+    [Fact]
+    public async Task TheProvidersRetryAfterReplacesTheWait()
+    {
+        var backoff = new RecordingBackoff();
+        var harness = new ProviderHarness(JudgeSettings.OpenRouterConfig, backoff: backoff);
+
+        await harness
+            .Client(HttpAnswers.AskingToRetryAfter(RetryTexts.TooManyRequests, RetryTexts.RetryAfterSeconds), HttpAnswers.Reply(JudgeSettings.Reply))
+            .CompleteAsync(ProviderHarness.Request, new QuietJudgeObserver(), CancellationToken.None);
+
+        Assert.Equal([RetryTexts.AskedWait], backoff.Waits);
+    }
+
+    [Fact]
+    public async Task ARetryAfterThatIsNotWholeSecondsIsIgnored()
+    {
+        var backoff = new RecordingBackoff();
+        var harness = new ProviderHarness(JudgeSettings.OpenRouterConfig, backoff: backoff);
+
+        await harness
+            .Client(HttpAnswers.AskingToRetryAfter(RetryTexts.TooManyRequests, RetryTexts.RetryAfterHttpDate), HttpAnswers.Reply(JudgeSettings.Reply))
+            .CompleteAsync(ProviderHarness.Request, new QuietJudgeObserver(), CancellationToken.None);
+
+        Assert.Equal([RetryTexts.FirstWaitWithoutSpread], backoff.Waits);
+    }
+
+    [Fact]
     public async Task ACancelledCallEndsWithoutRetrying()
     {
         using var cancellation = new CancellationTokenSource();

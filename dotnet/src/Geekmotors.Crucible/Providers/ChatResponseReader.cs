@@ -9,6 +9,8 @@ internal sealed class ChatResponseReader
 {
     private const int RequestTimeout = 408;
     private const int TooManyRequests = 429;
+    private const int MaxSecondsDigits = 9;
+    private const string RetryAfterHeader = "Retry-After";
 
     private static readonly UTF8Encoding Utf8 = new(false, false);
 
@@ -21,7 +23,7 @@ internal sealed class ChatResponseReader
         var status = (int)response.StatusCode;
         if (status is < 200 or > 299)
         {
-            throw StatusFailure(status);
+            throw StatusFailure(status, AskedWait(response));
         }
         var envelope = Parse(Utf8Text(await response.Content.ReadAsByteArrayAsync(cancellation).ConfigureAwait(false)));
         if (envelope is JsonObject members && members.TryGetPropertyValue("error", out var error) && error is not null)
@@ -57,10 +59,23 @@ internal sealed class ChatResponseReader
         }
     }
 
-    private static ProviderAttemptException StatusFailure(double status) =>
+    private static TimeSpan? AskedWait(HttpResponseMessage response)
+    {
+        if (!response.Headers.TryGetValues(RetryAfterHeader, out var values))
+        {
+            return null;
+        }
+        var asked = string.Join(",", values).Trim();
+        return asked.Length is >= 1 and <= MaxSecondsDigits && asked.All(char.IsAsciiDigit)
+            ? TimeSpan.FromSeconds(long.Parse(asked, CultureInfo.InvariantCulture))
+            : null;
+    }
+
+    private static ProviderAttemptException StatusFailure(double status, TimeSpan? retryAfter = null) =>
         new(
             $"The provider answered with status {status.ToString(CultureInfo.InvariantCulture)}.",
-            status is >= 400 and < 500 and not RequestTimeout and not TooManyRequests);
+            status is >= 400 and < 500 and not RequestTimeout and not TooManyRequests,
+            retryAfter: retryAfter);
 
     private static ProviderAttemptException Malformed(string message) => new(message, false);
 }

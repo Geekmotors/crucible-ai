@@ -75,7 +75,7 @@ internal sealed class EngineHost(ConfigLoader configs, IWarningSink warnings, IT
     private EngineSession ProviderSession()
     {
         var config = configs.Load();
-        return new EngineSession(config, new ChatCompletionsClient(config), time, output);
+        return new EngineSession(config, new ChatCompletionsClient(config.Judge), time, output);
     }
 
     private EngineSession ChatClientSession(IChatClient client, ChatOptions? options)

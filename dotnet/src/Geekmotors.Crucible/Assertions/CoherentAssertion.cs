@@ -18,7 +18,7 @@ internal sealed class CoherentAssertion(JudgeExchange exchange)
         IReadOnlyList<string> facts = [.. run.Record.Facts, .. FactList.Optional(call.Facts)];
         var prompt = PayloadAssembler.Assemble(facts, [new PayloadSection("RESPONSE", actual), new PayloadSection("CLAIM", claim)]);
         var reply = await run.JudgeAsync(observer => exchange.AskAsync(
-                new JudgeRequest(JudgeSchemas.Coherent, prompt), _reader.Read, run.InferenceTimeout, observer, run.Cancellation))
+                new JudgeRequest(JudgeSchemas.Coherent, prompt), _reader.Read, run.InferenceTimeout, observer, run.Cancellation, run.Channel))
             .ConfigureAwait(false);
         run.Recorded(new VerdictCall(claim, reply.Verdict, reply.Reasoning, actual, facts));
         return reply.Verdict;

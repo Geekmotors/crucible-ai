@@ -39,6 +39,37 @@
       "description": "Extra request-body fields sent with every judge request, unmodified (for example { \"reasoning\": { \"effort\": \"low\" } }). Default: none. Never put a secret here.",
       "type": "object"
     },
+    "retry": {
+      "description": "How a failed judge request is retried. Retried: HTTP 408 and 429, any 5xx, a network error. The wait before attempt 2 is 250-500 ms and doubles each attempt, at most 30 s; a Retry-After header (whole seconds) on the failed response replaces it.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "attempts": {
+          "description": "Attempts per judge request, the first included. 1 never retries.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10,
+          "default": 3
+        },
+        "jitter": {
+          "description": "true picks each wait at random between the base delay and twice it, so concurrent runs do not retry in step. false always waits twice the base delay: 500 ms, 1 s, 2 s, ...",
+          "type": "boolean",
+          "default": true
+        }
+      }
+    },
+    "rateLimit": {
+      "description": "Limits on the judge requests of this config, for endpoints with rate limits. Enforced per test worker process.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "maxConcurrency": {
+          "description": "Most judge calls in flight at once; further calls wait their turn. Waiting does not count against inferenceTimeout, but testTimeout still caps the test. Default: no cap (a test starts all its runs' judge calls together).",
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
     "verbosity": {
       "description": "Output detail: \"default\", \"full\" (every run in failure reports) or \"debug\" (also a trace of each judge call). CRUCIBLE_VERBOSE overrides it.",
       "type": "string",
@@ -50,6 +81,19 @@
       "type": "integer",
       "minimum": 1,
       "default": 500
+    },
+    "configs": {
+      "description": "Named judge configs beside the top-level (\"default\") one. A test, or a crucible.describe group, picks one with the run option config: \"<name>\"; its judge calls then go to that config's provider and model with its own key. A named config sets only what differs from the top level.",
+      "type": "object",
+      "propertyNames": {
+        "pattern": "\\S",
+        "not": {
+          "const": "default"
+        }
+      },
+      "additionalProperties": {
+        "$ref": "#/definitions/namedConfig"
+      }
     },
     "testDefaults": {
       "description": "Project-wide defaults for every crucible.it(). Options declared on a crucible.describe group or a test win.",
@@ -92,6 +136,12 @@
           "type": "boolean",
           "default": false
         },
+        "config": {
+          "description": "Name of the judge config every test uses unless its crucible.describe or crucible.it names another: \"default\" (the top-level provider and model) or a name defined under \"configs\".",
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
         "redact": {
           "description": "What Crucible leaves out of its reports and debug trace. content replaces the judged text, the facts, the judge prompt and the message of the error a failed run threw; all also replaces the judge's reasoning, raw replies and extracted values, leaving verdicts and pass rates only. Claims and extract descriptions always print. crucible.describe and crucible.it options override it.",
           "enum": ["none", "content", "all"],
@@ -100,14 +150,84 @@
       }
     }
   },
+  "definitions": {
+    "namedConfig": {
+      "description": "One named judge config. A field it leaves out comes from the top level (retry and rateLimit one member at a time), except that a config setting its own \"provider\" does not take the top-level \"baseUrl\" and \"apiKeyEnv\".",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "provider": {
+          "description": "The judge provider this config calls. Default: the top-level provider. Setting it means this config needs its own \"baseUrl\" (openai-compatible) and \"apiKeyEnv\"; without \"apiKeyEnv\" it reads CRUCIBLE_JUDGE_KEY.",
+          "type": "string",
+          "enum": ["openrouter", "openai", "openai-compatible"]
+        },
+        "model": {
+          "description": "The model id for this config's judge, passed through as given. Default: the top-level model.",
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "baseUrl": {
+          "description": "API root of an OpenAI-compatible endpoint (openai-compatible only); judge calls go to <baseUrl>/chat/completions. http or https, without credentials, query or fragment.",
+          "type": "string",
+          "format": "uri",
+          "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://[^/@?#\\s]+(/[^?#]*)?$"
+        },
+        "apiKeyEnv": {
+          "description": "Name of the environment variable that holds this config's API key. Never the key itself. Default: the top-level apiKeyEnv when this config sets no provider, else CRUCIBLE_JUDGE_KEY.",
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+        },
+        "meta": {
+          "description": "Extra request-body fields sent with every judge request of this config, unmodified, replacing the top-level meta whole. Default: the top-level meta. Never put a secret here.",
+          "type": "object"
+        },
+        "retry": {
+          "description": "How a failed judge request is retried. Retried: HTTP 408 and 429, any 5xx, a network error. The wait before attempt 2 is 250-500 ms and doubles each attempt, at most 30 s; a Retry-After header (whole seconds) on the failed response replaces it.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "attempts": {
+              "description": "Attempts per judge request, the first included. 1 never retries.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10
+            },
+            "jitter": {
+              "description": "true picks each wait at random between the base delay and twice it, so concurrent runs do not retry in step. false always waits twice the base delay: 500 ms, 1 s, 2 s, ...",
+              "type": "boolean"
+            }
+          }
+        },
+        "rateLimit": {
+          "description": "Limits on the judge requests of this config, for endpoints with rate limits. Enforced per test worker process.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "maxConcurrency": {
+              "description": "Most judge calls in flight at once; further calls wait their turn. Waiting does not count against inferenceTimeout, but testTimeout still caps the test. Default: no cap (a test starts all its runs' judge calls together).",
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        }
+      }
+    }
+  },
   "if": {
-    "properties": { "provider": { "const": "openai-compatible" } },
+    "properties": {
+      "provider": {
+        "const": "openai-compatible"
+      }
+    },
     "required": ["provider"]
   },
   "then": {
     "required": ["baseUrl"]
   },
   "else": {
-    "not": { "required": ["baseUrl"] }
+    "not": {
+      "required": ["baseUrl"]
+    }
   }
 }

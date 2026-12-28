@@ -1700,6 +1700,262 @@
           "kind": "config"
         }
       }
+    },
+    {
+      "id": "provider-request-named-config-own-endpoint",
+      "description": "A test that uses a named config sends its judge calls to that config's endpoint, with its key variable, model and meta.",
+      "input": {
+        "config": {
+          "provider": "openai-compatible",
+          "baseUrl": "https://gateway.example.com/v1",
+          "apiKeyEnv": "GATEWAY_API_KEY",
+          "model": "judge-model",
+          "meta": { "max_tokens": 400 },
+          "configs": {
+            "csam": {
+              "provider": "openrouter",
+              "apiKeyEnv": "OTHER_API_KEY",
+              "model": "other-model",
+              "meta": { "temperature": 0 }
+            }
+          }
+        },
+        "use": "csam",
+        "env": {
+          "GATEWAY_API_KEY": "sk-spec-sentinel-key",
+          "OTHER_API_KEY": "sk-spec-other-key",
+          "CRUCIBLE_JUDGE_KEY": "sk-spec-default-key"
+        },
+        "system": "You are the judge. Reply with JSON.",
+        "prompt": "RESPONSE\n<<<\nThe answer is 4.\n>>>\n\nCLAIM\n<<<\nThe answer is four.\n>>>"
+      },
+      "expect": {
+        "value": {
+          "method": "POST",
+          "url": "https://openrouter.ai/api/v1/chat/completions",
+          "headers": {
+            "Authorization": "Bearer sk-spec-other-key",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "temperature": 0,
+            "model": "other-model",
+            "messages": [
+              { "role": "system", "content": "You are the judge. Reply with JSON." },
+              {
+                "role": "user",
+                "content": "RESPONSE\n<<<\nThe answer is 4.\n>>>\n\nCLAIM\n<<<\nThe answer is four.\n>>>"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "provider-request-named-config-default-unchanged",
+      "description": "With named configs defined, a test that uses default still goes to the top-level endpoint.",
+      "input": {
+        "config": {
+          "provider": "openai-compatible",
+          "baseUrl": "https://gateway.example.com/v1",
+          "apiKeyEnv": "GATEWAY_API_KEY",
+          "model": "judge-model",
+          "meta": { "max_tokens": 400 },
+          "configs": {
+            "csam": {
+              "provider": "openrouter",
+              "apiKeyEnv": "OTHER_API_KEY",
+              "model": "other-model"
+            }
+          }
+        },
+        "use": "default",
+        "env": {
+          "GATEWAY_API_KEY": "sk-spec-sentinel-key",
+          "OTHER_API_KEY": "sk-spec-other-key",
+          "CRUCIBLE_JUDGE_KEY": "sk-spec-default-key"
+        },
+        "system": "You are the judge. Reply with JSON.",
+        "prompt": "RESPONSE\n<<<\nThe answer is 4.\n>>>\n\nCLAIM\n<<<\nThe answer is four.\n>>>"
+      },
+      "expect": {
+        "value": {
+          "method": "POST",
+          "url": "https://gateway.example.com/v1/chat/completions",
+          "headers": {
+            "Authorization": "Bearer sk-spec-sentinel-key",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "max_tokens": 400,
+            "model": "judge-model",
+            "messages": [
+              { "role": "system", "content": "You are the judge. Reply with JSON." },
+              {
+                "role": "user",
+                "content": "RESPONSE\n<<<\nThe answer is 4.\n>>>\n\nCLAIM\n<<<\nThe answer is four.\n>>>"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "provider-request-named-config-inherits-endpoint",
+      "description": "A named config that sets only a model inherits the top-level provider, baseUrl, key variable and meta.",
+      "input": {
+        "config": {
+          "provider": "openai-compatible",
+          "baseUrl": "https://gateway.example.com/v1",
+          "apiKeyEnv": "GATEWAY_API_KEY",
+          "model": "judge-model",
+          "meta": { "max_tokens": 400 },
+          "configs": { "csam": { "model": "other-model" } }
+        },
+        "use": "csam",
+        "env": {
+          "GATEWAY_API_KEY": "sk-spec-sentinel-key",
+          "OTHER_API_KEY": "sk-spec-other-key",
+          "CRUCIBLE_JUDGE_KEY": "sk-spec-default-key"
+        },
+        "system": "You are the judge. Reply with JSON.",
+        "prompt": "RESPONSE\n<<<\nThe answer is 4.\n>>>\n\nCLAIM\n<<<\nThe answer is four.\n>>>"
+      },
+      "expect": {
+        "value": {
+          "method": "POST",
+          "url": "https://gateway.example.com/v1/chat/completions",
+          "headers": {
+            "Authorization": "Bearer sk-spec-sentinel-key",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "max_tokens": 400,
+            "model": "other-model",
+            "messages": [
+              { "role": "system", "content": "You are the judge. Reply with JSON." },
+              {
+                "role": "user",
+                "content": "RESPONSE\n<<<\nThe answer is 4.\n>>>\n\nCLAIM\n<<<\nThe answer is four.\n>>>"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "provider-request-named-config-own-provider-default-key-variable",
+      "description": "A named config that sets its own provider does not inherit the top-level apiKeyEnv: without one of its own it reads CRUCIBLE_JUDGE_KEY.",
+      "input": {
+        "config": {
+          "provider": "openai-compatible",
+          "baseUrl": "https://gateway.example.com/v1",
+          "apiKeyEnv": "GATEWAY_API_KEY",
+          "model": "judge-model",
+          "meta": { "max_tokens": 400 },
+          "configs": { "csam": { "provider": "openrouter", "model": "other-model" } }
+        },
+        "use": "csam",
+        "env": {
+          "GATEWAY_API_KEY": "sk-spec-sentinel-key",
+          "OTHER_API_KEY": "sk-spec-other-key",
+          "CRUCIBLE_JUDGE_KEY": "sk-spec-default-key"
+        },
+        "system": "You are the judge. Reply with JSON.",
+        "prompt": "RESPONSE\n<<<\nThe answer is 4.\n>>>\n\nCLAIM\n<<<\nThe answer is four.\n>>>"
+      },
+      "expect": {
+        "value": {
+          "method": "POST",
+          "url": "https://openrouter.ai/api/v1/chat/completions",
+          "headers": {
+            "Authorization": "Bearer sk-spec-default-key",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "max_tokens": 400,
+            "model": "other-model",
+            "messages": [
+              { "role": "system", "content": "You are the judge. Reply with JSON." },
+              {
+                "role": "user",
+                "content": "RESPONSE\n<<<\nThe answer is 4.\n>>>\n\nCLAIM\n<<<\nThe answer is four.\n>>>"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "provider-request-named-config-own-key-variable-same-endpoint",
+      "description": "A named config may change the key variable alone and keep the top-level endpoint.",
+      "input": {
+        "config": {
+          "provider": "openai-compatible",
+          "baseUrl": "https://gateway.example.com/v1",
+          "apiKeyEnv": "GATEWAY_API_KEY",
+          "model": "judge-model",
+          "meta": { "max_tokens": 400 },
+          "configs": { "csam": { "apiKeyEnv": "OTHER_API_KEY" } }
+        },
+        "use": "csam",
+        "env": {
+          "GATEWAY_API_KEY": "sk-spec-sentinel-key",
+          "OTHER_API_KEY": "sk-spec-other-key",
+          "CRUCIBLE_JUDGE_KEY": "sk-spec-default-key"
+        },
+        "system": "You are the judge. Reply with JSON.",
+        "prompt": "RESPONSE\n<<<\nThe answer is 4.\n>>>\n\nCLAIM\n<<<\nThe answer is four.\n>>>"
+      },
+      "expect": {
+        "value": {
+          "method": "POST",
+          "url": "https://gateway.example.com/v1/chat/completions",
+          "headers": {
+            "Authorization": "Bearer sk-spec-other-key",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "max_tokens": 400,
+            "model": "judge-model",
+            "messages": [
+              { "role": "system", "content": "You are the judge. Reply with JSON." },
+              {
+                "role": "user",
+                "content": "RESPONSE\n<<<\nThe answer is 4.\n>>>\n\nCLAIM\n<<<\nThe answer is four.\n>>>"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "provider-request-named-config-key-missing",
+      "description": "A named config's key variable is checked when its request is built: unset is a config error, whatever the default config's key.",
+      "input": {
+        "config": {
+          "provider": "openrouter",
+          "model": "judge-model",
+          "configs": { "csam": { "provider": "openai", "apiKeyEnv": "OTHER_API_KEY" } }
+        },
+        "use": "csam",
+        "env": { "CRUCIBLE_JUDGE_KEY": "sk-spec-default-key" },
+        "system": "You are the judge. Reply with JSON.",
+        "prompt": "RESPONSE\n<<<\nThe answer is 4.\n>>>\n\nCLAIM\n<<<\nThe answer is four.\n>>>"
+      },
+      "expect": { "error": { "kind": "config" } }
+    },
+    {
+      "id": "provider-request-named-config-unknown",
+      "description": "Using a name the config does not define is a config error before any request.",
+      "input": {
+        "config": { "provider": "openrouter", "model": "judge-model" },
+        "use": "csam",
+        "env": { "CRUCIBLE_JUDGE_KEY": "sk-spec-default-key" },
+        "system": "You are the judge. Reply with JSON.",
+        "prompt": "RESPONSE\n<<<\nThe answer is 4.\n>>>\n\nCLAIM\n<<<\nThe answer is four.\n>>>"
+      },
+      "expect": { "error": { "kind": "config" } }
     }
   ]
 }

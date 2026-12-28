@@ -12,13 +12,22 @@ internal sealed class JudgeExchange(IJudgeClient client, TimeProvider time)
     private const int MaxAsks = 2;
 
     public async Task<T> AskAsync<T>(
-        JudgeRequest request, Func<JsonNode?, T?> read, TimeSpan inferenceTimeout, IJudgeObserver observer, CancellationToken cancellation)
+        JudgeRequest request,
+        Func<JsonNode?, T?> read,
+        TimeSpan inferenceTimeout,
+        IJudgeObserver observer,
+        CancellationToken cancellation,
+        JudgeChannel? channel = null)
         where T : class
     {
+        var judge = channel?.Client ?? client;
+        var limiter = channel?.Limiter ?? ConcurrencyLimiter.Uncapped;
         CrucibleException? rejection = null;
         for (var ask = 1; ask <= MaxAsks; ask++)
         {
-            var reply = await CompleteBeforeDeadlineAsync(request, inferenceTimeout, observer, cancellation).ConfigureAwait(false);
+            var reply = await limiter
+                .RunAsync(() => CompleteBeforeDeadlineAsync(judge, request, inferenceTimeout, observer, cancellation), cancellation)
+                .ConfigureAwait(false);
             var (result, problem) = Usable(reply, read);
             if (result is not null)
             {
@@ -31,13 +40,13 @@ internal sealed class JudgeExchange(IJudgeClient client, TimeProvider time)
     }
 
     private async Task<string> CompleteBeforeDeadlineAsync(
-        JudgeRequest request, TimeSpan inferenceTimeout, IJudgeObserver observer, CancellationToken cancellation)
+        IJudgeClient judge, JudgeRequest request, TimeSpan inferenceTimeout, IJudgeObserver observer, CancellationToken cancellation)
     {
         using var deadline = new CancellationTokenSource(inferenceTimeout, time);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellation, deadline.Token);
         try
         {
-            return await client.CompleteAsync(request, observer, linked.Token).ConfigureAwait(false);
+            return await judge.CompleteAsync(request, observer, linked.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException timedOut) when (deadline.IsCancellationRequested && !cancellation.IsCancellationRequested)
         {

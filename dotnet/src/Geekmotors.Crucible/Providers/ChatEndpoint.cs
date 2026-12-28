@@ -11,7 +11,7 @@ internal sealed record ChatEndpoint(string Name, Uri Url, string KeyVariable, bo
     private const string OpenRouterBase = "https://openrouter.ai/api/v1";
     private const string OpenAiBase = "https://api.openai.com/v1";
 
-    public static ChatEndpoint For(JudgeConfig config)
+    public static ChatEndpoint For(JudgeTarget config)
     {
         var keyVariable = config.ApiKeyEnv ?? DefaultKeyVariable;
         return config.Provider switch

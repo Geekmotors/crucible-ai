@@ -39,4 +39,12 @@ public sealed record RunOptions
     /// descriptions always print. Built-in: <see cref="Redaction.None"/>.
     /// </summary>
     public Redaction? Redact { get; init; }
+
+    /// <summary>
+    /// The name of the judge config the test is judged with: <c>"default"</c> (the config file's top-level
+    /// <c>provider</c> and <c>model</c>) or a name defined under <c>configs</c> in the config file. Every judge call of the
+    /// test goes to that config's provider and model with its own key, and the report names it. A name the config file
+    /// does not define fails the test with a <see cref="CrucibleErrorKind.Config"/> error. Built-in: <c>"default"</c>.
+    /// </summary>
+    public string? Config { get; init; }
 }

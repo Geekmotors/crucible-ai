@@ -1,4 +1,6 @@
 using System.Text.Json.Nodes;
+using CrucibleAI.Config;
+using CrucibleAI.Engine;
 using CrucibleAI.Providers;
 using CrucibleAI.Tests.Fakes;
 
@@ -21,14 +23,18 @@ internal static class ProviderFixtureHarness
     {
         var environment = ConfigFixtureHarness.Environment(input!["env"]);
         var config = ProviderHarness.Load(input["config"]!.ToJsonString(), environment);
-        var client = new ChatCompletionsClient(
-            config, new HttpClient(new ScriptedHandler([HttpAnswers.Echo()])), environment, new ImmediateBackoff(), new RecordingWarningSink());
+        var session = new EngineSession(
+            config, Client(config.Judge, environment), new ManualTimeProvider(), new RecordingTraceOutput(), named => Client(named, environment));
+        var client = session.Channel(input["use"]?.GetValue<string>()).Client;
         var reply = await client.CompleteAsync(
             new JudgeRequest(input["system"]!.GetValue<string>(), input["prompt"]!.GetValue<string>()), new QuietJudgeObserver(), CancellationToken.None);
         var request = JsonNode.Parse(reply)!.AsObject();
         request["headers"] = Headers(request["headers"]!.AsObject());
         return request;
     }
+
+    private static ChatCompletionsClient Client(JudgeTarget judge, FakeEnvironment environment) =>
+        new(judge, new HttpClient(new ScriptedHandler([HttpAnswers.Echo()])), environment, new ImmediateBackoff(), new RecordingWarningSink());
 
     public static async Task<JsonNode?> ResponseAsync(JsonNode? input)
     {

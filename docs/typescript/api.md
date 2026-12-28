@@ -42,7 +42,7 @@ On Vitest, import the same names from `crucible-ai/vitest` instead; see
 ```ts
 crucible.it(name, body);
 crucible.it(name, body, timeout);
-crucible.it(name, { runs, threshold, inferenceTimeout, testTimeout, strict, measure, redact }, body);
+crucible.it(name, { runs, threshold, inferenceTimeout, testTimeout, strict, measure, redact, config }, body);
 crucible.it(name, { runs, threshold }, body, timeout);
 ```
 
@@ -87,6 +87,14 @@ error a failed run threw; `'all'` also replaces the judge's reasoning, raw
 reply and extracted values. A redacted failed test's `CrucibleVerdictError`
 has no `cause` ([redact](../configuration.md#redact)).
 
+`config` (a config name, default `testDefaults.config`, then `'default'`)
+picks the judge config the test is judged with: `'default'` is the config
+file's top-level judge, any other name must be defined under `configs`
+there. Every `coherent()` and `extract()` call of the test goes to that
+config's provider and model with its own key, and the report names it. A
+name the file does not define fails the test with a `config` error when it
+runs ([named configs](../configuration.md#named-configs)).
+
 `testTimeout` caps everything: an `inferenceTimeout` above it is in effect
 bounded by it. Invalid options or timeouts throw a `CrucibleError` of kind
 `usage` when the file is collected — out-of-range values are rejected, never
@@ -110,7 +118,7 @@ re-entrancy contract — is in
 
 ```ts
 crucible.describe(name, fn);
-crucible.describe(name, { runs, threshold, inferenceTimeout, testTimeout, strict, measure, redact }, fn);
+crucible.describe(name, { runs, threshold, inferenceTimeout, testTimeout, strict, measure, redact, config }, fn);
 ```
 
 Registers a Jest `describe` block named `name` and runs `fn` to collect its
@@ -304,7 +312,7 @@ Everything on this page applies, with these differences:
 
 ```ts
 it(name, crucible.gate(body), timeout);
-it(name, crucible.gate({ runs, threshold, inferenceTimeout, testTimeout, strict, measure, redact }, body), timeout);
+it(name, crucible.gate({ runs, threshold, inferenceTimeout, testTimeout, strict, measure, redact, config }, body), timeout);
 it.each(table)(name, crucible.gate(options, async (t, ...row) => { ... }), timeout);
 ```
 
@@ -693,7 +701,7 @@ Thrown by a `crucible.it()` or `crucible.gate()` test that did not pass. Its `me
 
 | Type | Meaning |
 | --- | --- |
-| `RunOptions` | `{ runs?: number; threshold?: number; inferenceTimeout?: number; testTimeout?: number; strict?: boolean; measure?: boolean; redact?: 'none' | 'content' | 'all' }` |
+| `RunOptions` | `{ runs?: number; threshold?: number; inferenceTimeout?: number; testTimeout?: number; strict?: boolean; measure?: boolean; redact?: 'none' | 'content' | 'all'; config?: string }` |
 | `TestBody` | `(t: RunContext) => unknown` — the body passed to `crucible.it()`, usually `async`; a body without parameters fits too |
 | `RunContext` | `{ facts, coherent, extract }` — the [run context `t`](#the-run-context-t) each run receives |
 | `GateBody<A>` | `(t: RunContext, ...args: A) => unknown` — the body passed to `crucible.gate()` |

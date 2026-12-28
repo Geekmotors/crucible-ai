@@ -936,6 +936,242 @@
           "measure": false
         }
       }
+    },
+    {
+      "id": "run-options-resolve-config-from-test",
+      "description": "A test that names a config the config file defines resolves to that config.",
+      "input": { "configs": ["csam"], "test": { "config": "csam" } },
+      "expect": {
+        "value": {
+          "runs": 10,
+          "threshold": 0.9,
+          "inferenceTimeout": 30000,
+          "testTimeout": 39000,
+          "strict": false,
+          "redact": "none",
+          "measure": false,
+          "config": "csam"
+        }
+      }
+    },
+    {
+      "id": "run-options-resolve-config-absent-when-undeclared",
+      "description": "With no layer naming a config the output has no config, even when the config file defines some: the test uses the default config.",
+      "input": { "configs": ["csam"], "test": { "runs": 10 } },
+      "expect": {
+        "value": {
+          "runs": 10,
+          "threshold": 0.9,
+          "inferenceTimeout": 30000,
+          "testTimeout": 39000,
+          "strict": false,
+          "redact": "none",
+          "measure": false
+        }
+      }
+    },
+    {
+      "id": "run-options-resolve-config-from-group",
+      "description": "A test inherits the config its group names.",
+      "input": { "configs": ["csam"], "groups": [{ "config": "csam" }] },
+      "expect": {
+        "value": {
+          "runs": 10,
+          "threshold": 0.9,
+          "inferenceTimeout": 30000,
+          "testTimeout": 39000,
+          "strict": false,
+          "redact": "none",
+          "measure": false,
+          "config": "csam"
+        }
+      }
+    },
+    {
+      "id": "run-options-resolve-config-inner-group-over-outer",
+      "description": "The inner group's config wins over the outer group's.",
+      "input": {
+        "configs": ["csam", "local"],
+        "groups": [{ "config": "csam" }, { "config": "local" }]
+      },
+      "expect": {
+        "value": {
+          "runs": 10,
+          "threshold": 0.9,
+          "inferenceTimeout": 30000,
+          "testTimeout": 39000,
+          "strict": false,
+          "redact": "none",
+          "measure": false,
+          "config": "local"
+        }
+      }
+    },
+    {
+      "id": "run-options-resolve-config-test-over-group",
+      "description": "The test's own config wins over its group's.",
+      "input": {
+        "configs": ["csam", "local"],
+        "groups": [{ "config": "csam" }],
+        "test": { "config": "local" }
+      },
+      "expect": {
+        "value": {
+          "runs": 10,
+          "threshold": 0.9,
+          "inferenceTimeout": 30000,
+          "testTimeout": 39000,
+          "strict": false,
+          "redact": "none",
+          "measure": false,
+          "config": "local"
+        }
+      }
+    },
+    {
+      "id": "run-options-resolve-config-from-test-defaults",
+      "description": "testDefaults.config applies to a test that names none.",
+      "input": { "configs": ["csam"], "testDefaults": { "config": "csam" } },
+      "expect": {
+        "value": {
+          "runs": 10,
+          "threshold": 0.9,
+          "inferenceTimeout": 30000,
+          "testTimeout": 39000,
+          "strict": false,
+          "redact": "none",
+          "measure": false,
+          "config": "csam"
+        }
+      }
+    },
+    {
+      "id": "run-options-resolve-config-default-by-name",
+      "description": "The name default is always defined: it selects the config file's top-level judge, so a test can go back to it under a group that names another.",
+      "input": {
+        "configs": ["csam"],
+        "groups": [{ "config": "csam" }],
+        "test": { "config": "default" }
+      },
+      "expect": {
+        "value": {
+          "runs": 10,
+          "threshold": 0.9,
+          "inferenceTimeout": 30000,
+          "testTimeout": 39000,
+          "strict": false,
+          "redact": "none",
+          "measure": false,
+          "config": "default"
+        }
+      }
+    },
+    {
+      "id": "run-options-resolve-config-default-without-configs",
+      "description": "The name default resolves when the config file defines no other config.",
+      "input": { "test": { "config": "default" } },
+      "expect": {
+        "value": {
+          "runs": 10,
+          "threshold": 0.9,
+          "inferenceTimeout": 30000,
+          "testTimeout": 39000,
+          "strict": false,
+          "redact": "none",
+          "measure": false,
+          "config": "default"
+        }
+      }
+    },
+    {
+      "id": "run-options-resolve-config-unset-in-test-keeps-group",
+      "description": "A config set to undefined does not change the inherited one.",
+      "input": {
+        "configs": ["csam"],
+        "groups": [{ "config": "csam" }],
+        "test": { "config": { "$special": "undefined" } }
+      },
+      "expect": {
+        "value": {
+          "runs": 10,
+          "threshold": 0.9,
+          "inferenceTimeout": 30000,
+          "testTimeout": 39000,
+          "strict": false,
+          "redact": "none",
+          "measure": false,
+          "config": "csam"
+        }
+      }
+    },
+    {
+      "id": "run-options-resolve-config-unknown",
+      "description": "A config name the config file does not define is a config error.",
+      "input": { "configs": ["csam"], "test": { "config": "pii" } },
+      "expect": { "error": { "kind": "config" } }
+    },
+    {
+      "id": "run-options-resolve-config-unknown-without-configs",
+      "description": "Any name but default is a config error when the config file defines no configs.",
+      "input": { "test": { "config": "csam" } },
+      "expect": { "error": { "kind": "config" } }
+    },
+    {
+      "id": "run-options-resolve-config-case-sensitive",
+      "description": "Config names are compared exactly: another letter case is another name.",
+      "input": { "configs": ["csam"], "test": { "config": "CSAM" } },
+      "expect": { "error": { "kind": "config" } }
+    },
+    {
+      "id": "run-options-resolve-config-not-trimmed",
+      "description": "Config names are not trimmed before they are compared.",
+      "input": { "configs": ["csam"], "test": { "config": " csam" } },
+      "expect": { "error": { "kind": "config" } }
+    },
+    {
+      "id": "run-options-resolve-config-unknown-from-group",
+      "description": "An unknown name inherited from a group is a config error for the test.",
+      "input": { "configs": ["csam"], "groups": [{ "config": "pii" }] },
+      "expect": { "error": { "kind": "config" } }
+    },
+    {
+      "id": "run-options-resolve-config-unknown-overridden",
+      "description": "Only the resolved name is looked up: an unknown name a nearer layer replaces is no error.",
+      "input": {
+        "configs": ["csam"],
+        "groups": [{ "config": "pii" }],
+        "test": { "config": "csam" }
+      },
+      "expect": {
+        "value": {
+          "runs": 10,
+          "threshold": 0.9,
+          "inferenceTimeout": 30000,
+          "testTimeout": 39000,
+          "strict": false,
+          "redact": "none",
+          "measure": false,
+          "config": "csam"
+        }
+      }
+    },
+    {
+      "id": "run-options-resolve-config-with-measure",
+      "description": "A measured test keeps its config.",
+      "input": { "configs": ["csam"], "test": { "config": "csam", "measure": true } },
+      "expect": {
+        "value": {
+          "runs": 10,
+          "threshold": 0.9,
+          "inferenceTimeout": 30000,
+          "testTimeout": 39000,
+          "strict": false,
+          "redact": "none",
+          "measure": true,
+          "config": "csam",
+          "measureRuns": 10
+        }
+      }
     }
   ]
 }

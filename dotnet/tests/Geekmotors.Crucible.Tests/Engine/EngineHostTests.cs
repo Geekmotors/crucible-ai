@@ -44,6 +44,40 @@ public sealed class EngineHostTests
     }
 
     [Fact]
+    public async Task WithAChatClientJudgeAConfigTheFileDoesNotDefineIsAConfigError()
+    {
+        var harness = new EngineHostHarness(NamedConfigs.ConfigsForAChatClient);
+        harness.Host.UseChatClient(new ScriptedChatClient(ChatClientTexts.Reply), null);
+
+        var error = await Assert.ThrowsAsync<CrucibleException>(
+            () => harness.Host.Engine.GateAsync(NamedConfigs.UndefinedSmoke, _ => Task.CompletedTask, TestContext.Current.CancellationToken));
+
+        Assert.Equal(CrucibleErrorKind.Config, error.Kind);
+    }
+
+    [Fact]
+    public async Task WithAChatClientJudgeANamedConfigWithoutAProviderIsAConfigError()
+    {
+        var harness = new EngineHostHarness(NamedConfigs.IncompleteConfigForAChatClient);
+        harness.Host.UseChatClient(new ScriptedChatClient(ChatClientTexts.Reply), null);
+
+        var error = await Assert.ThrowsAsync<CrucibleException>(harness.GateAsync);
+
+        Assert.Equal(CrucibleErrorKind.Config, error.Kind);
+    }
+
+    [Fact]
+    public async Task WithAChatClientJudgeTheTopLevelFillsWhatANamedConfigLeavesOut()
+    {
+        var harness = new EngineHostHarness(NamedConfigs.TopLevelFillsANamedConfigForAChatClient);
+        harness.Host.UseChatClient(new ScriptedChatClient(ChatClientTexts.Reply), null);
+
+        var error = await Record.ExceptionAsync(harness.GateAsync);
+
+        Assert.Null(error);
+    }
+
+    [Fact]
     public void ANullChatClientIsAUsageError()
     {
         var error = Assert.Throws<CrucibleException>(() => new EngineHostHarness().Host.UseChatClient(null, null));

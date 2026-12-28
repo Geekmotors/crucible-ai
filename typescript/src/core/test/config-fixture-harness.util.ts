@@ -1,5 +1,5 @@
 import { ConfigStore } from '../config.js';
-import type { ConfigFileRead } from '../config.js';
+import type { ConfigFileRead, CrucibleConfig } from '../config.js';
 import type { FetchLike } from '../../providers/provider-boundary.js';
 import { ProviderRegistry } from '../../providers/registry.js';
 import { FakeEnvironment } from '../../providers/test/environment.fake.js';
@@ -27,12 +27,33 @@ class ConfigFixtureHarness {
         provider: config.provider.name,
         model: config.model,
         meta: config.meta,
+        retry: config.retry,
+        rateLimit: config.rateLimit,
         verbosity: config.effectiveVerbosity,
         testDefaults: config.testDefaults,
         excerptChars: config.excerptChars,
+        configs: ConfigFixtureHarness.named(config),
         ...config.invocation,
       };
     }, concealed);
+  }
+
+  private static named(config: CrucibleConfig): Record<string, unknown> | undefined {
+    if (config.configs === undefined) {
+      return undefined;
+    }
+    return Object.fromEntries(
+      [...config.configs].map(([name, judge]) => [
+        name,
+        {
+          provider: judge.provider.name,
+          model: judge.model,
+          meta: judge.meta,
+          retry: judge.retry,
+          rateLimit: judge.rateLimit,
+        },
+      ]),
+    );
   }
 
   static store(

@@ -1,6 +1,7 @@
 import type { CompletionRequest, ProviderAdapter } from '../../providers/types.js';
 import { TestModel } from '../../providers/test/test-model.enum.js';
 import { RetryingCompleter } from '../retry.js';
+import type { RetrySettings } from '../judge-limits.js';
 import { TraceReporter } from '../trace-reporter.js';
 import { Capture } from './capture.util.js';
 import { SleepRecorder } from './sleep-recorder.fake.js';
@@ -17,6 +18,20 @@ class RetryHarness {
       adapter,
       RetryHarness.request,
       new AbortController().signal,
+    );
+    return completion.reply;
+  }
+
+  static async runWith(
+    adapter: ProviderAdapter,
+    retry: RetrySettings,
+    recorder: SleepRecorder = new SleepRecorder(),
+  ): Promise<string> {
+    const completion = await new RetryingCompleter(new TraceReporter(), recorder.sleep).complete(
+      adapter,
+      RetryHarness.request,
+      new AbortController().signal,
+      retry,
     );
     return completion.reply;
   }

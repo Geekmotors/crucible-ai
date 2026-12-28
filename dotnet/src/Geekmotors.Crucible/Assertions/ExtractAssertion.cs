@@ -26,7 +26,7 @@ internal sealed class ExtractAssertion(JudgeExchange exchange)
             ]);
         var reader = new ExtractReplyReader(target);
         var reply = await run.JudgeAsync(observer => exchange.AskAsync(
-                new JudgeRequest(JudgeSchemas.Extract, prompt), reader.Read, run.InferenceTimeout, observer, run.Cancellation))
+                new JudgeRequest(JudgeSchemas.Extract, prompt), reader.Read, run.InferenceTimeout, observer, run.Cancellation, run.Channel))
             .ConfigureAwait(false);
         run.Recorded(new ExtractionCall(description, target.Type, mode, reply.Value, reply.Reasoning, text, facts));
         return target.Converted(reply.Value);

@@ -34,7 +34,7 @@ internal sealed class GateEngine(Func<EngineSession> session, TimeProvider time)
     {
         request.Cancellation.ThrowIfCancellationRequested();
         var session = _session.Value;
-        var options = _resolver.Resolve([session.TestDefaults, .. request.Groups, request.Declared], session.Invocation);
+        var options = _resolver.Resolve([session.TestDefaults, .. request.Groups, request.Declared], session.Invocation, session.ConfigNames);
         session.Trace.Write(new TestStartedEvent(options.ExecutedRuns, options.Threshold, options.TestTimeout));
         var halt = new CancellationTokenSource();
         var runs = Enumerable.Range(1, options.ExecutedRuns).Select(number => new RunState(number, options, session, halt.Token)).ToArray();
@@ -121,6 +121,7 @@ internal sealed class GateEngine(Func<EngineSession> session, TimeProvider time)
 
     private void Conclude(BatchEnd end, ResolvedRunOptions options, EngineSession session, string? name)
     {
+        var reports = session.Channel(options.Config).Reports;
         if (end.Rethrow is { } rethrow)
         {
             ExceptionDispatchInfo.Capture(rethrow).Throw();
@@ -131,11 +132,11 @@ internal sealed class GateEngine(Func<EngineSession> session, TimeProvider time)
             case ExpiredEnding expired:
                 throw new CrucibleVerdictException(
                     VerdictOutcome.Errored,
-                    session.Reports.Render(record),
+                    reports.Render(record),
                     CrucibleException.Infra(
                         string.Create(CultureInfo.InvariantCulture, $"The test did not finish within {expired.DeadlineMs} ms."), true));
             case AbortedEnding:
-                throw new CrucibleVerdictException(VerdictOutcome.Errored, session.Reports.Render(record), end.Cause);
+                throw new CrucibleVerdictException(VerdictOutcome.Errored, reports.Render(record), end.Cause);
         }
         if (options.Measure)
         {
@@ -146,7 +147,7 @@ internal sealed class GateEngine(Func<EngineSession> session, TimeProvider time)
         session.Trace.Write(new VerdictReachedEvent(verdict, options.Runs));
         if (verdict.Outcome == VerdictZone.Passed)
         {
-            session.WritePassingReport(() => session.Reports.Render(record));
+            session.WritePassingReport(() => reports.Render(record));
             return;
         }
         var (outcome, status) = verdict.Outcome == VerdictZone.Failed
@@ -155,13 +156,13 @@ internal sealed class GateEngine(Func<EngineSession> session, TimeProvider time)
         var thrown = outcome == VerdictOutcome.Failed && options.Redact != Redaction.None
             ? null
             : end.Runs.FirstOrDefault(run => run.Result.Status == status)?.Thrown;
-        throw new CrucibleVerdictException(outcome, session.Reports.Render(record), thrown);
+        throw new CrucibleVerdictException(outcome, reports.Render(record), thrown);
     }
 
     private void Measure(BatchEnd end, ResolvedRunOptions options, EngineSession session, TestRecord record, string? name)
     {
         var measurement = _measurer.Measure(record.Results.Select(result => result.Status).ToArray(), options.Threshold, options.Runs);
-        var report = session.Reports.RenderMeasured(record, measurement, new MeasuredTest(options.Runs, name));
+        var report = session.Channel(options.Config).Reports.RenderMeasured(record, measurement, new MeasuredTest(options.Runs, name));
         if (measurement.NothingSettled)
         {
             throw new CrucibleVerdictException(

@@ -70,6 +70,18 @@ type RunOptions = {
    * @default the enclosing crucible.describe, else testDefaults.redact, else 'none'
    */
   readonly redact?: ResolvableRunOptions['redact'];
+  /**
+   * The name of the judge config this test is judged with: `'default'` (the
+   * top-level `provider` and `model` of the config file) or a name defined
+   * under `configs` in the config file. Every `crucible.coherent()` and
+   * `crucible.extract()` call of the test goes to that config's provider and
+   * model with its own key, `baseUrl` and `meta`, and the failure report
+   * names it. A name the config file does not define fails the test with a
+   * `config` error.
+   *
+   * @default the enclosing crucible.describe, else testDefaults.config, else 'default'
+   */
+  readonly config?: ResolvableRunOptions['config'];
 };
 
 export type { RunOptions };

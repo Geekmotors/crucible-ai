@@ -55,7 +55,7 @@ internal sealed class RunState
     }
 
     private AssertionRun Assertion(CancellationToken cancellation) =>
-        new(Record, _options.Strict, TimeSpan.FromMilliseconds(_options.InferenceTimeout), _observer, cancellation);
+        new(Record, _options.Strict, TimeSpan.FromMilliseconds(_options.InferenceTimeout), _observer, cancellation, _session.Channel(_options.Config));
 
     private void EnsureOpen()
     {

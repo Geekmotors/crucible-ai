@@ -1,10 +1,10 @@
 import type { Completion, CompletionRequest, ProviderAdapter } from '../providers/types.js';
 import { CrucibleError } from './errors.js';
+import type { RetrySettings } from './judge-limits.js';
+import { TimeBudget } from './time-budget.util.js';
 import { TraceReporter } from './trace-reporter.js';
 
-const MAX_ATTEMPTS = 3;
-
-type Sleep = (ms: number) => Promise<void>;
+type Sleep = (ms: number, signal: AbortSignal) => Promise<void>;
 
 type BackoffPolicy = {
   readonly baseDelayMs?: number;
@@ -15,8 +15,20 @@ class RetryingCompleter {
   private readonly baseDelayMs: number;
   private readonly jitter: () => number;
 
-  private static defaultSleep(ms: number): Promise<void> {
-    return new Promise((resolve) => setTimeout(resolve, ms));
+  private static readonly DEFAULT_ATTEMPTS = 3;
+  private static readonly FIXED_SPREAD = 1;
+  private static readonly MAX_DELAY_MS = 30000;
+
+  private static defaultSleep(ms: number, signal: AbortSignal): Promise<void> {
+    return new Promise((resolve) => {
+      const wake = (): void => {
+        clearTimeout(timer);
+        signal.removeEventListener('abort', wake);
+        resolve();
+      };
+      const timer = setTimeout(wake, Math.min(ms, TimeBudget.TIMER_MAX_MS));
+      signal.addEventListener('abort', wake, { once: true });
+    });
   }
 
   constructor(
@@ -32,9 +44,11 @@ class RetryingCompleter {
     adapter: ProviderAdapter,
     request: CompletionRequest,
     signal: AbortSignal,
+    retry: RetrySettings = {},
   ): Promise<Completion> {
+    const attempts = retry.attempts ?? RetryingCompleter.DEFAULT_ATTEMPTS;
     let lastError: unknown;
-    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
+    for (let attempt = 1; attempt <= attempts; attempt += 1) {
       this.throwIfAborted(signal);
       try {
         this.trace.providerRequest(adapter.name, request, attempt);
@@ -47,10 +61,11 @@ class RetryingCompleter {
           throw error;
         }
         lastError = this.rethrowUnlessRetryable(adapter, error, attempt);
-        if (attempt < MAX_ATTEMPTS) {
-          const delayMs = this.delayForRetry(attempt);
+        if (attempt < attempts) {
+          const delayMs =
+            adapter.retryAfterMs?.(error) ?? this.delayForRetry(attempt, retry.jitter !== false);
           this.trace.providerFailure(attempt, error, { next: 'retry', delayMs });
-          await this.sleep(delayMs);
+          await this.sleep(delayMs, signal);
         } else {
           this.trace.providerFailure(attempt, error, { next: 'exhausted' });
         }
@@ -58,7 +73,7 @@ class RetryingCompleter {
     }
     throw new CrucibleError(
       'infra',
-      `Provider "${adapter.name}" kept failing after ${MAX_ATTEMPTS} attempts.`,
+      `Provider "${adapter.name}" kept failing after ${attempts} attempt(s).`,
       { retryable: true, cause: lastError },
     );
   }
@@ -91,8 +106,10 @@ class RetryingCompleter {
     return error;
   }
 
-  private delayForRetry(retryNumber: number): number {
-    return Math.max(0, this.baseDelayMs * 2 ** (retryNumber - 1) * (1 + this.jitter()));
+  private delayForRetry(retryNumber: number, jittered: boolean): number {
+    const spread = jittered ? this.jitter() : RetryingCompleter.FIXED_SPREAD;
+    const delayMs = this.baseDelayMs * 2 ** (retryNumber - 1) * (1 + spread);
+    return Math.min(RetryingCompleter.MAX_DELAY_MS, Math.max(0, delayMs));
   }
 }
 

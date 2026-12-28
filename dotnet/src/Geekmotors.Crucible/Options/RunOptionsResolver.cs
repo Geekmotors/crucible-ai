@@ -1,3 +1,5 @@
+using CrucibleAI.Config;
+
 namespace CrucibleAI.Options;
 
 internal sealed class RunOptionsResolver
@@ -10,7 +12,8 @@ internal sealed class RunOptionsResolver
     private const long TestTimeoutBase = 30000;
     private const long TestTimeoutPerExtraRun = 1000;
 
-    public ResolvedRunOptions Resolve(IEnumerable<RunOptions> layersOuterToInner, Invocation? invocation = null)
+    public ResolvedRunOptions Resolve(
+        IEnumerable<RunOptions> layersOuterToInner, Invocation? invocation = null, IReadOnlyCollection<string>? configs = null)
     {
         var invoked = invocation ?? Invocation.Gating;
         var declared = layersOuterToInner.Aggregate(new RunOptions(), Nearer);
@@ -21,7 +24,8 @@ internal sealed class RunOptionsResolver
             declared.InferenceTimeout ?? DefaultInferenceTimeout,
             declared.TestTimeout ?? TestTimeoutFor(runs),
             declared.Strict ?? DefaultStrict,
-            Redact: declared.Redact ?? Redaction.None);
+            Redact: declared.Redact ?? Redaction.None,
+            Config: Defined(declared.Config, configs ?? []));
         if (!invoked.Measure && !(declared.Measure ?? DefaultMeasure))
         {
             return gating;
@@ -45,7 +49,19 @@ internal sealed class RunOptionsResolver
         Strict = inner.Strict ?? outer.Strict,
         Measure = inner.Measure ?? outer.Measure,
         Redact = inner.Redact ?? outer.Redact,
+        Config = inner.Config ?? outer.Config,
     };
+
+    private static string? Defined(string? name, IReadOnlyCollection<string> configs)
+    {
+        if (name is null || string.Equals(name, JudgeConfig.DefaultName, StringComparison.Ordinal) || configs.Contains(name, StringComparer.Ordinal))
+        {
+            return name;
+        }
+        throw CrucibleException.Config(
+            $"Unknown config \"{name}\". Defined configs: {string.Join(", ", configs.Prepend(JudgeConfig.DefaultName))}. "
+            + $"Add \"{name}\" under \"configs\" in the config file, or name a defined one.");
+    }
 
     private static int TestTimeoutFor(int runs) =>
         (int)Math.Min(int.MaxValue, TestTimeoutBase + ((runs - 1L) * TestTimeoutPerExtraRun));

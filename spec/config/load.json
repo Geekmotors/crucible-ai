@@ -2459,6 +2459,1141 @@
           "excerptChars": 500
         }
       }
+    },
+    {
+      "id": "config-load-retry",
+      "description": "retry sets how many attempts a judge request gets and whether the waits between them are jittered.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"retry\": {\"attempts\": 5, \"jitter\": false}}"
+        }
+      },
+      "expect": {
+        "value": {
+          "provider": "openrouter",
+          "model": "judge-model",
+          "verbosity": "default",
+          "testDefaults": {},
+          "excerptChars": 500,
+          "retry": { "attempts": 5, "jitter": false }
+        }
+      }
+    },
+    {
+      "id": "config-load-retry-attempts-only",
+      "description": "retry may set attempts alone; it is returned as written.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"retry\": {\"attempts\": 1}}"
+        }
+      },
+      "expect": {
+        "value": {
+          "provider": "openrouter",
+          "model": "judge-model",
+          "verbosity": "default",
+          "testDefaults": {},
+          "excerptChars": 500,
+          "retry": { "attempts": 1 }
+        }
+      }
+    },
+    {
+      "id": "config-load-retry-jitter-only",
+      "description": "retry may set jitter alone.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"retry\": {\"jitter\": true}}"
+        }
+      },
+      "expect": {
+        "value": {
+          "provider": "openrouter",
+          "model": "judge-model",
+          "verbosity": "default",
+          "testDefaults": {},
+          "excerptChars": 500,
+          "retry": { "jitter": true }
+        }
+      }
+    },
+    {
+      "id": "config-load-retry-empty",
+      "description": "An empty retry object is valid and changes nothing.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"retry\": {}}"
+        }
+      },
+      "expect": {
+        "value": {
+          "provider": "openrouter",
+          "model": "judge-model",
+          "verbosity": "default",
+          "testDefaults": {},
+          "excerptChars": 500,
+          "retry": {}
+        }
+      }
+    },
+    {
+      "id": "config-load-retry-attempts-ten",
+      "description": "retry.attempts may be at most 10.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"retry\": {\"attempts\": 10}}"
+        }
+      },
+      "expect": {
+        "value": {
+          "provider": "openrouter",
+          "model": "judge-model",
+          "verbosity": "default",
+          "testDefaults": {},
+          "excerptChars": 500,
+          "retry": { "attempts": 10 }
+        }
+      }
+    },
+    {
+      "id": "config-load-retry-attempts-integral-fraction",
+      "description": "retry.attempts of 4.0 is the integer 4.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"retry\": {\"attempts\": 4.0}}"
+        }
+      },
+      "expect": {
+        "value": {
+          "provider": "openrouter",
+          "model": "judge-model",
+          "verbosity": "default",
+          "testDefaults": {},
+          "excerptChars": 500,
+          "retry": { "attempts": 4 }
+        }
+      }
+    },
+    {
+      "id": "config-load-retry-attempts-zero",
+      "description": "retry.attempts must be at least 1.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"retry\": {\"attempts\": 0}}"
+        }
+      },
+      "expect": { "error": { "kind": "config" } }
+    },
+    {
+      "id": "config-load-retry-attempts-eleven",
+      "description": "retry.attempts above 10 is an error.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"retry\": {\"attempts\": 11}}"
+        }
+      },
+      "expect": { "error": { "kind": "config" } }
+    },
+    {
+      "id": "config-load-retry-attempts-fractional",
+      "description": "retry.attempts must have no fractional part.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"retry\": {\"attempts\": 2.5}}"
+        }
+      },
+      "expect": { "error": { "kind": "config" } }
+    },
+    {
+      "id": "config-load-retry-attempts-string",
+      "description": "retry.attempts must be a number.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"retry\": {\"attempts\": \"3\"}}"
+        }
+      },
+      "expect": { "error": { "kind": "config" } }
+    },
+    {
+      "id": "config-load-retry-attempts-boolean",
+      "description": "retry.attempts of true is an error.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"retry\": {\"attempts\": true}}"
+        }
+      },
+      "expect": { "error": { "kind": "config" } }
+    },
+    {
+      "id": "config-load-retry-attempts-null",
+      "description": "retry.attempts of null is an error.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"retry\": {\"attempts\": null}}"
+        }
+      },
+      "expect": { "error": { "kind": "config" } }
+    },
+    {
+      "id": "config-load-retry-jitter-string",
+      "description": "retry.jitter must be true or false.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"retry\": {\"jitter\": \"false\"}}"
+        }
+      },
+      "expect": { "error": { "kind": "config" } }
+    },
+    {
+      "id": "config-load-retry-jitter-number",
+      "description": "retry.jitter of 0 is an error.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"retry\": {\"jitter\": 0}}"
+        }
+      },
+      "expect": { "error": { "kind": "config" } }
+    },
+    {
+      "id": "config-load-retry-jitter-null",
+      "description": "retry.jitter of null is an error.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"retry\": {\"jitter\": null}}"
+        }
+      },
+      "expect": { "error": { "kind": "config" } }
+    },
+    {
+      "id": "config-load-retry-unknown-key",
+      "description": "retry takes attempts and jitter only.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"retry\": {\"attempts\": 3, \"baseDelayMs\": 100}}"
+        }
+      },
+      "expect": { "error": { "kind": "config" } }
+    },
+    {
+      "id": "config-load-retry-null",
+      "description": "retry of null is an error.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"retry\": null}"
+        }
+      },
+      "expect": { "error": { "kind": "config" } }
+    },
+    {
+      "id": "config-load-retry-array",
+      "description": "retry must be an object, not an array.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"retry\": [3]}"
+        }
+      },
+      "expect": { "error": { "kind": "config" } }
+    },
+    {
+      "id": "config-load-retry-number",
+      "description": "retry must be an object, not a number of attempts.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"retry\": 5}"
+        }
+      },
+      "expect": { "error": { "kind": "config" } }
+    },
+    {
+      "id": "config-load-rate-limit",
+      "description": "rateLimit.maxConcurrency caps the judge requests in flight.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"rateLimit\": {\"maxConcurrency\": 4}}"
+        }
+      },
+      "expect": {
+        "value": {
+          "provider": "openrouter",
+          "model": "judge-model",
+          "verbosity": "default",
+          "testDefaults": {},
+          "excerptChars": 500,
+          "rateLimit": { "maxConcurrency": 4 }
+        }
+      }
+    },
+    {
+      "id": "config-load-rate-limit-one",
+      "description": "rateLimit.maxConcurrency may be 1: one judge request at a time.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"rateLimit\": {\"maxConcurrency\": 1}}"
+        }
+      },
+      "expect": {
+        "value": {
+          "provider": "openrouter",
+          "model": "judge-model",
+          "verbosity": "default",
+          "testDefaults": {},
+          "excerptChars": 500,
+          "rateLimit": { "maxConcurrency": 1 }
+        }
+      }
+    },
+    {
+      "id": "config-load-rate-limit-empty",
+      "description": "An empty rateLimit object is valid and sets no cap.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"rateLimit\": {}}"
+        }
+      },
+      "expect": {
+        "value": {
+          "provider": "openrouter",
+          "model": "judge-model",
+          "verbosity": "default",
+          "testDefaults": {},
+          "excerptChars": 500,
+          "rateLimit": {}
+        }
+      }
+    },
+    {
+      "id": "config-load-rate-limit-integral-fraction",
+      "description": "rateLimit.maxConcurrency of 2.0 is the integer 2.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"rateLimit\": {\"maxConcurrency\": 2.0}}"
+        }
+      },
+      "expect": {
+        "value": {
+          "provider": "openrouter",
+          "model": "judge-model",
+          "verbosity": "default",
+          "testDefaults": {},
+          "excerptChars": 500,
+          "rateLimit": { "maxConcurrency": 2 }
+        }
+      }
+    },
+    {
+      "id": "config-load-rate-limit-zero",
+      "description": "rateLimit.maxConcurrency must be at least 1.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"rateLimit\": {\"maxConcurrency\": 0}}"
+        }
+      },
+      "expect": { "error": { "kind": "config" } }
+    },
+    {
+      "id": "config-load-rate-limit-negative",
+      "description": "rateLimit.maxConcurrency must not be negative.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"rateLimit\": {\"maxConcurrency\": -1}}"
+        }
+      },
+      "expect": { "error": { "kind": "config" } }
+    },
+    {
+      "id": "config-load-rate-limit-fractional",
+      "description": "rateLimit.maxConcurrency must have no fractional part.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"rateLimit\": {\"maxConcurrency\": 1.5}}"
+        }
+      },
+      "expect": { "error": { "kind": "config" } }
+    },
+    {
+      "id": "config-load-rate-limit-string",
+      "description": "rateLimit.maxConcurrency must be a number.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"rateLimit\": {\"maxConcurrency\": \"4\"}}"
+        }
+      },
+      "expect": { "error": { "kind": "config" } }
+    },
+    {
+      "id": "config-load-rate-limit-boolean",
+      "description": "rateLimit.maxConcurrency of true is an error.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"rateLimit\": {\"maxConcurrency\": true}}"
+        }
+      },
+      "expect": { "error": { "kind": "config" } }
+    },
+    {
+      "id": "config-load-rate-limit-max-concurrency-null",
+      "description": "rateLimit.maxConcurrency of null is an error.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"rateLimit\": {\"maxConcurrency\": null}}"
+        }
+      },
+      "expect": { "error": { "kind": "config" } }
+    },
+    {
+      "id": "config-load-rate-limit-unknown-key",
+      "description": "rateLimit takes maxConcurrency only.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"rateLimit\": {\"requestsPerMinute\": 50}}"
+        }
+      },
+      "expect": { "error": { "kind": "config" } }
+    },
+    {
+      "id": "config-load-rate-limit-null",
+      "description": "rateLimit of null is an error.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"rateLimit\": null}"
+        }
+      },
+      "expect": { "error": { "kind": "config" } }
+    },
+    {
+      "id": "config-load-rate-limit-array",
+      "description": "rateLimit must be an object, not an array.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"rateLimit\": [4]}"
+        }
+      },
+      "expect": { "error": { "kind": "config" } }
+    },
+    {
+      "id": "config-load-rate-limit-number",
+      "description": "rateLimit must be an object, not a number.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"rateLimit\": 4}"
+        }
+      },
+      "expect": { "error": { "kind": "config" } }
+    },
+    {
+      "id": "config-load-precedence-retry-before-override",
+      "description": "retry is checked before CRUCIBLE_VERBOSE: an invalid retry fails as config beside an invalid override.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"retry\": {\"attempts\": 0}}"
+        },
+        "env": { "CRUCIBLE_VERBOSE": "loud" }
+      },
+      "expect": { "error": { "kind": "config" } }
+    },
+    {
+      "id": "config-load-precedence-rate-limit-before-override",
+      "description": "rateLimit is checked before CRUCIBLE_VERBOSE.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"rateLimit\": {\"maxConcurrency\": 0}}"
+        },
+        "env": { "CRUCIBLE_VERBOSE": "loud" }
+      },
+      "expect": { "error": { "kind": "config" } }
+    },
+    {
+      "id": "config-load-configs-one",
+      "description": "configs defines a named judge config beside the top-level (default) one, with its own provider, model, base URL and key variable.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"configs\": {\"csam\": {\"provider\": \"openai-compatible\", \"baseUrl\": \"https://gateway.example.com/v1\", \"apiKeyEnv\": \"GATEWAY_KEY\", \"model\": \"other-model\"}}}"
+        }
+      },
+      "expect": {
+        "value": {
+          "provider": "openrouter",
+          "model": "judge-model",
+          "verbosity": "default",
+          "testDefaults": {},
+          "excerptChars": 500,
+          "configs": { "csam": { "provider": "openai-compatible", "model": "other-model" } }
+        }
+      }
+    },
+    {
+      "id": "config-load-configs-several",
+      "description": "configs may define several named configs; each keeps its own provider and model.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"configs\": {\"csam\": {\"provider\": \"openai\", \"model\": \"model-a\"}, \"local\": {\"provider\": \"openai-compatible\", \"baseUrl\": \"http://localhost:11434/v1\", \"model\": \"model-b\"}}}"
+        }
+      },
+      "expect": {
+        "value": {
+          "provider": "openrouter",
+          "model": "judge-model",
+          "verbosity": "default",
+          "testDefaults": {},
+          "excerptChars": 500,
+          "configs": {
+            "csam": { "provider": "openai", "model": "model-a" },
+            "local": { "provider": "openai-compatible", "model": "model-b" }
+          }
+        }
+      }
+    },
+    {
+      "id": "config-load-configs-empty",
+      "description": "An empty configs object is valid.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"configs\": {}}"
+        }
+      },
+      "expect": {
+        "value": {
+          "provider": "openrouter",
+          "model": "judge-model",
+          "verbosity": "default",
+          "testDefaults": {},
+          "excerptChars": 500,
+          "configs": {}
+        }
+      }
+    },
+    {
+      "id": "config-load-configs-entry-empty-inherits-all",
+      "description": "A named config that sets nothing is the default config under another name.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"meta\": {\"max_tokens\": 400}, \"configs\": {\"csam\": {}}}"
+        }
+      },
+      "expect": {
+        "value": {
+          "provider": "openrouter",
+          "model": "judge-model",
+          "verbosity": "default",
+          "testDefaults": {},
+          "excerptChars": 500,
+          "meta": { "max_tokens": 400 },
+          "configs": {
+            "csam": {
+              "provider": "openrouter",
+              "model": "judge-model",
+              "meta": { "max_tokens": 400 }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "config-load-configs-entry-inherits-provider",
+      "description": "A named config without a provider takes the top-level provider.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"configs\": {\"csam\": {\"model\": \"other-model\"}}}"
+        }
+      },
+      "expect": {
+        "value": {
+          "provider": "openrouter",
+          "model": "judge-model",
+          "verbosity": "default",
+          "testDefaults": {},
+          "excerptChars": 500,
+          "configs": { "csam": { "provider": "openrouter", "model": "other-model" } }
+        }
+      }
+    },
+    {
+      "id": "config-load-configs-entry-inherits-model",
+      "description": "A named config without a model takes the top-level model, even with its own provider.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"configs\": {\"csam\": {\"provider\": \"openai\"}}}"
+        }
+      },
+      "expect": {
+        "value": {
+          "provider": "openrouter",
+          "model": "judge-model",
+          "verbosity": "default",
+          "testDefaults": {},
+          "excerptChars": 500,
+          "configs": { "csam": { "provider": "openai", "model": "judge-model" } }
+        }
+      }
+    },
+    {
+      "id": "config-load-configs-entry-meta-replaces",
+      "description": "A named config's meta replaces the top-level meta whole (no merge); one without meta takes the top-level meta.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"meta\": {\"max_tokens\": 400}, \"configs\": {\"csam\": {\"model\": \"other-model\", \"meta\": {\"temperature\": 0}}, \"plain\": {\"model\": \"third-model\"}}}"
+        }
+      },
+      "expect": {
+        "value": {
+          "provider": "openrouter",
+          "model": "judge-model",
+          "verbosity": "default",
+          "testDefaults": {},
+          "excerptChars": 500,
+          "meta": { "max_tokens": 400 },
+          "configs": {
+            "csam": {
+              "provider": "openrouter",
+              "model": "other-model",
+              "meta": { "temperature": 0 }
+            },
+            "plain": {
+              "provider": "openrouter",
+              "model": "third-model",
+              "meta": { "max_tokens": 400 }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "config-load-configs-entry-meta-empty-clears",
+      "description": "A named config clears the inherited meta with an empty object.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"meta\": {\"max_tokens\": 400}, \"configs\": {\"csam\": {\"meta\": {}}}}"
+        }
+      },
+      "expect": {
+        "value": {
+          "provider": "openrouter",
+          "model": "judge-model",
+          "verbosity": "default",
+          "testDefaults": {},
+          "excerptChars": 500,
+          "meta": { "max_tokens": 400 },
+          "configs": { "csam": { "provider": "openrouter", "model": "judge-model", "meta": {} } }
+        }
+      }
+    },
+    {
+      "id": "config-load-configs-entry-inherits-base-url",
+      "description": "A named config without a provider keeps the top-level provider's baseUrl.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openai-compatible\", \"baseUrl\": \"https://gateway.example.com/v1\", \"model\": \"judge-model\", \"configs\": {\"csam\": {\"model\": \"other-model\"}}}"
+        }
+      },
+      "expect": {
+        "value": {
+          "provider": "openai-compatible",
+          "model": "judge-model",
+          "verbosity": "default",
+          "testDefaults": {},
+          "excerptChars": 500,
+          "configs": { "csam": { "provider": "openai-compatible", "model": "other-model" } }
+        }
+      }
+    },
+    {
+      "id": "config-load-configs-entry-own-provider-drops-base-url",
+      "description": "A named config that sets its own provider does not take the top-level baseUrl: openrouter would refuse one.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openai-compatible\", \"baseUrl\": \"https://gateway.example.com/v1\", \"model\": \"judge-model\", \"configs\": {\"csam\": {\"provider\": \"openrouter\", \"model\": \"other-model\"}}}"
+        }
+      },
+      "expect": {
+        "value": {
+          "provider": "openai-compatible",
+          "model": "judge-model",
+          "verbosity": "default",
+          "testDefaults": {},
+          "excerptChars": 500,
+          "configs": { "csam": { "provider": "openrouter", "model": "other-model" } }
+        }
+      }
+    },
+    {
+      "id": "config-load-configs-entry-own-provider-needs-own-base-url",
+      "description": "A named config that sets its own provider needs its own baseUrl where the provider requires one, even when the provider is the top-level one.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openai-compatible\", \"baseUrl\": \"https://gateway.example.com/v1\", \"model\": \"judge-model\", \"configs\": {\"csam\": {\"provider\": \"openai-compatible\", \"model\": \"other-model\"}}}"
+        }
+      },
+      "expect": { "error": { "kind": "config" } }
+    },
+    {
+      "id": "config-load-configs-entry-base-url-without-provider",
+      "description": "A named config may change the baseUrl alone and keep the top-level provider.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openai-compatible\", \"baseUrl\": \"https://gateway.example.com/v1\", \"model\": \"judge-model\", \"configs\": {\"csam\": {\"baseUrl\": \"http://localhost:11434/v1\"}}}"
+        }
+      },
+      "expect": {
+        "value": {
+          "provider": "openai-compatible",
+          "model": "judge-model",
+          "verbosity": "default",
+          "testDefaults": {},
+          "excerptChars": 500,
+          "configs": { "csam": { "provider": "openai-compatible", "model": "judge-model" } }
+        }
+      }
+    },
+    {
+      "id": "config-load-configs-entry-base-url-on-inherited-provider-unsupported",
+      "description": "A baseUrl on a named config that inherits a provider taking none is an error.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"configs\": {\"csam\": {\"baseUrl\": \"https://gateway.example.com/v1\"}}}"
+        }
+      },
+      "expect": { "error": { "kind": "config" } }
+    },
+    {
+      "id": "config-load-configs-entry-inherits-retry-and-rate-limit",
+      "description": "A named config without retry and rateLimit takes the top-level ones.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"retry\": {\"attempts\": 5}, \"rateLimit\": {\"maxConcurrency\": 2}, \"configs\": {\"csam\": {\"model\": \"other-model\"}}}"
+        }
+      },
+      "expect": {
+        "value": {
+          "provider": "openrouter",
+          "model": "judge-model",
+          "verbosity": "default",
+          "testDefaults": {},
+          "excerptChars": 500,
+          "retry": { "attempts": 5 },
+          "rateLimit": { "maxConcurrency": 2 },
+          "configs": {
+            "csam": {
+              "provider": "openrouter",
+              "model": "other-model",
+              "retry": { "attempts": 5 },
+              "rateLimit": { "maxConcurrency": 2 }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "config-load-configs-entry-retry-merges-per-field",
+      "description": "retry is inherited one field at a time: a named config that sets jitter keeps the top-level attempts.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"retry\": {\"attempts\": 5, \"jitter\": true}, \"configs\": {\"csam\": {\"retry\": {\"jitter\": false}}}}"
+        }
+      },
+      "expect": {
+        "value": {
+          "provider": "openrouter",
+          "model": "judge-model",
+          "verbosity": "default",
+          "testDefaults": {},
+          "excerptChars": 500,
+          "retry": { "attempts": 5, "jitter": true },
+          "configs": {
+            "csam": {
+              "provider": "openrouter",
+              "model": "judge-model",
+              "retry": { "attempts": 5, "jitter": false }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "config-load-configs-entry-own-rate-limit",
+      "description": "A named config's own rateLimit wins over the top-level one, also with its own provider.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"rateLimit\": {\"maxConcurrency\": 8}, \"configs\": {\"csam\": {\"provider\": \"openai\", \"rateLimit\": {\"maxConcurrency\": 1}}}}"
+        }
+      },
+      "expect": {
+        "value": {
+          "provider": "openrouter",
+          "model": "judge-model",
+          "verbosity": "default",
+          "testDefaults": {},
+          "excerptChars": 500,
+          "rateLimit": { "maxConcurrency": 8 },
+          "configs": {
+            "csam": {
+              "provider": "openai",
+              "model": "judge-model",
+              "rateLimit": { "maxConcurrency": 1 }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "config-load-configs-entry-empty-rate-limit-inherits-cap",
+      "description": "rateLimit is inherited one field at a time too: an empty rateLimit keeps the top-level cap.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"rateLimit\": {\"maxConcurrency\": 8}, \"configs\": {\"csam\": {\"rateLimit\": {}}}}"
+        }
+      },
+      "expect": {
+        "value": {
+          "provider": "openrouter",
+          "model": "judge-model",
+          "verbosity": "default",
+          "testDefaults": {},
+          "excerptChars": 500,
+          "rateLimit": { "maxConcurrency": 8 },
+          "configs": {
+            "csam": {
+              "provider": "openrouter",
+              "model": "judge-model",
+              "rateLimit": { "maxConcurrency": 8 }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "config-load-configs-entry-own-retry-without-top-level",
+      "description": "A named config may set retry and rateLimit when the top level sets neither.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"configs\": {\"csam\": {\"retry\": {\"attempts\": 6}, \"rateLimit\": {\"maxConcurrency\": 3}}}}"
+        }
+      },
+      "expect": {
+        "value": {
+          "provider": "openrouter",
+          "model": "judge-model",
+          "verbosity": "default",
+          "testDefaults": {},
+          "excerptChars": 500,
+          "configs": {
+            "csam": {
+              "provider": "openrouter",
+              "model": "judge-model",
+              "retry": { "attempts": 6 },
+              "rateLimit": { "maxConcurrency": 3 }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "config-load-configs-model-kept-verbatim",
+      "description": "A named config's model is kept exactly as written.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"configs\": {\"csam\": {\"provider\": \"openrouter\", \"model\": \"  Vendor/Model:Tag \"}}}"
+        }
+      },
+      "expect": {
+        "value": {
+          "provider": "openrouter",
+          "model": "judge-model",
+          "verbosity": "default",
+          "testDefaults": {},
+          "excerptChars": 500,
+          "configs": { "csam": { "provider": "openrouter", "model": "  Vendor/Model:Tag " } }
+        }
+      }
+    },
+    {
+      "id": "config-load-configs-name-other-casing-of-default",
+      "description": "Only the exact name default is reserved; another letter case is an ordinary name.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"configs\": {\"Default\": {\"provider\": \"openai\", \"model\": \"other-model\"}}}"
+        }
+      },
+      "expect": {
+        "value": {
+          "provider": "openrouter",
+          "model": "judge-model",
+          "verbosity": "default",
+          "testDefaults": {},
+          "excerptChars": 500,
+          "configs": { "Default": { "provider": "openai", "model": "other-model" } }
+        }
+      }
+    },
+    {
+      "id": "config-load-configs-null",
+      "description": "configs of null is an error.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"configs\": null}"
+        }
+      },
+      "expect": { "error": { "kind": "config" } }
+    },
+    {
+      "id": "config-load-configs-array",
+      "description": "configs must be an object, not an array.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"configs\": [{\"provider\": \"openai\", \"model\": \"m\"}]}"
+        }
+      },
+      "expect": { "error": { "kind": "config" } }
+    },
+    {
+      "id": "config-load-configs-string",
+      "description": "configs must be an object, not a string.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"configs\": \"csam\"}"
+        }
+      },
+      "expect": { "error": { "kind": "config" } }
+    },
+    {
+      "id": "config-load-configs-name-default",
+      "description": "A named config may not be called default: the top-level judge is the default config.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"configs\": {\"default\": {\"provider\": \"openai\", \"model\": \"other-model\"}}}"
+        }
+      },
+      "expect": { "error": { "kind": "config" } }
+    },
+    {
+      "id": "config-load-configs-name-empty",
+      "description": "A config name may not be empty.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"configs\": {\"\": {\"provider\": \"openai\", \"model\": \"other-model\"}}}"
+        }
+      },
+      "expect": { "error": { "kind": "config" } }
+    },
+    {
+      "id": "config-load-configs-name-blank",
+      "description": "A config name may not be white space only.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"configs\": {\" \\t\": {\"provider\": \"openai\", \"model\": \"other-model\"}}}"
+        }
+      },
+      "expect": { "error": { "kind": "config" } }
+    },
+    {
+      "id": "config-load-configs-entry-null",
+      "description": "A named config must be an object, not null.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"configs\": {\"csam\": null}}"
+        }
+      },
+      "expect": { "error": { "kind": "config" } }
+    },
+    {
+      "id": "config-load-configs-entry-string",
+      "description": "A named config must be an object, not a model name.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"configs\": {\"csam\": \"other-model\"}}"
+        }
+      },
+      "expect": { "error": { "kind": "config" } }
+    },
+    {
+      "id": "config-load-configs-entry-array",
+      "description": "A named config must be an object, not an array.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"configs\": {\"csam\": []}}"
+        }
+      },
+      "expect": { "error": { "kind": "config" } }
+    },
+    {
+      "id": "config-load-configs-entry-provider-null",
+      "description": "A field set to null in a named config is an error, not an inherited value.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"configs\": {\"csam\": {\"provider\": null}}}"
+        }
+      },
+      "expect": { "error": { "kind": "config" } }
+    },
+    {
+      "id": "config-load-configs-entry-provider-unknown",
+      "description": "A named config with an unknown provider is an error.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"configs\": {\"csam\": {\"provider\": \"anthropic\", \"model\": \"other-model\"}}}"
+        }
+      },
+      "expect": { "error": { "kind": "config" } }
+    },
+    {
+      "id": "config-load-configs-entry-model-blank",
+      "description": "A named config with a blank model is an error.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"configs\": {\"csam\": {\"provider\": \"openai\", \"model\": \"  \"}}}"
+        }
+      },
+      "expect": { "error": { "kind": "config" } }
+    },
+    {
+      "id": "config-load-configs-entry-model-null",
+      "description": "A model of null in a named config is an error, not the inherited model.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"configs\": {\"csam\": {\"model\": null}}}"
+        }
+      },
+      "expect": { "error": { "kind": "config" } }
+    },
+    {
+      "id": "config-load-configs-entry-base-url-unsupported",
+      "description": "A named config's provider rejects a baseUrl it does not take.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"configs\": {\"csam\": {\"provider\": \"openrouter\", \"model\": \"other-model\", \"baseUrl\": \"https://gateway.example.com/v1\"}}}"
+        }
+      },
+      "expect": { "error": { "kind": "config" } }
+    },
+    {
+      "id": "config-load-configs-entry-base-url-credentials",
+      "description": "A named config's baseUrl follows the top-level rule and is never echoed.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"configs\": {\"csam\": {\"provider\": \"openai-compatible\", \"model\": \"other-model\", \"baseUrl\": \"https://user:hunter2pass@gateway.example.com/v1\"}}}"
+        }
+      },
+      "expect": { "error": { "kind": "config", "mustNotContain": ["hunter2pass"] } }
+    },
+    {
+      "id": "config-load-configs-entry-api-key-env-pasted-key",
+      "description": "A key pasted into a named config's apiKeyEnv fails the load without revealing it.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"configs\": {\"csam\": {\"provider\": \"openai\", \"model\": \"other-model\", \"apiKeyEnv\": \"sk-proj-abc123\"}}}"
+        }
+      },
+      "expect": { "error": { "kind": "config", "mustNotContain": ["sk-proj-abc123"] } }
+    },
+    {
+      "id": "config-load-configs-entry-key-like-field",
+      "description": "A key-like field in a named config fails without revealing its value.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"configs\": {\"csam\": {\"provider\": \"openai\", \"model\": \"other-model\", \"apiKey\": \"sk-or-v1-pasted-key\"}}}"
+        }
+      },
+      "expect": { "error": { "kind": "config", "mustNotContain": ["sk-or-v1-pasted-key"] } }
+    },
+    {
+      "id": "config-load-configs-entry-key-like-field-upper",
+      "description": "Key-like names in a named config are matched in any letter case.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"configs\": {\"csam\": {\"provider\": \"openai\", \"model\": \"other-model\", \"TOKEN\": \"tok-pasted-value-123\"}}}"
+        }
+      },
+      "expect": { "error": { "kind": "config", "mustNotContain": ["tok-pasted-value-123"] } }
+    },
+    {
+      "id": "config-load-configs-entry-unknown-field",
+      "description": "A named config takes judge settings only: testDefaults is an unknown field in it.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"configs\": {\"csam\": {\"provider\": \"openai\", \"model\": \"other-model\", \"testDefaults\": {\"runs\": 5}}}}"
+        }
+      },
+      "expect": { "error": { "kind": "config" } }
+    },
+    {
+      "id": "config-load-configs-entry-verbosity-unknown-field",
+      "description": "verbosity is project-wide, so it is an unknown field in a named config.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"configs\": {\"csam\": {\"provider\": \"openai\", \"model\": \"other-model\", \"verbosity\": \"debug\"}}}"
+        }
+      },
+      "expect": { "error": { "kind": "config" } }
+    },
+    {
+      "id": "config-load-configs-entry-nested-configs",
+      "description": "A named config cannot define configs of its own.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"configs\": {\"csam\": {\"provider\": \"openai\", \"model\": \"other-model\", \"configs\": {}}}}"
+        }
+      },
+      "expect": { "error": { "kind": "config" } }
+    },
+    {
+      "id": "config-load-configs-entry-meta-array",
+      "description": "A named config's meta must be an object.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"configs\": {\"csam\": {\"provider\": \"openai\", \"model\": \"other-model\", \"meta\": [1]}}}"
+        }
+      },
+      "expect": { "error": { "kind": "config" } }
+    },
+    {
+      "id": "config-load-configs-entry-retry-invalid",
+      "description": "A named config's retry follows the top-level rule.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"configs\": {\"csam\": {\"retry\": {\"attempts\": 0}}}}"
+        }
+      },
+      "expect": { "error": { "kind": "config" } }
+    },
+    {
+      "id": "config-load-configs-entry-rate-limit-invalid",
+      "description": "A named config's rateLimit follows the top-level rule.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"configs\": {\"csam\": {\"rateLimit\": {\"maxConcurrency\": 0}}}}"
+        }
+      },
+      "expect": { "error": { "kind": "config" } }
+    },
+    {
+      "id": "config-load-configs-second-entry-invalid",
+      "description": "Every named config is checked, not only the first.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"configs\": {\"csam\": {\"provider\": \"openai\", \"model\": \"model-a\"}, \"local\": {\"model\": \"\"}}}"
+        }
+      },
+      "expect": { "error": { "kind": "config" } }
+    },
+    {
+      "id": "config-load-precedence-configs-before-override",
+      "description": "configs is checked before CRUCIBLE_VERBOSE: an invalid named config fails as config beside an invalid override.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"judge-model\", \"configs\": {\"csam\": {\"model\": \"\"}}}"
+        },
+        "env": { "CRUCIBLE_VERBOSE": "loud" }
+      },
+      "expect": { "error": { "kind": "config" } }
+    },
+    {
+      "id": "config-load-precedence-top-level-before-configs",
+      "description": "The top-level judge is checked first; its error wins whatever configs holds.",
+      "input": {
+        "files": {
+          "crucible.config.json": "{\"provider\": \"openrouter\", \"model\": \"\", \"configs\": {\"csam\": {\"provider\": \"openai\", \"model\": \"other-model\"}}}"
+        }
+      },
+      "expect": { "error": { "kind": "config" } }
     }
   ]
 }
